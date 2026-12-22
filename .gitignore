@@ -2,6 +2,8 @@
 data/raw/
 data/interim/
 data/processed/
+data/matsim/
+data/derived/
 *.csv
 *.xlsx
 *.xls
@@ -14,7 +16,13 @@ data/processed/
 *.gpkg
 *.zip
 *.7z
-!docs/**/*.csv
+
+# --- matsim: build i wyniki symulacji ---
+target/
+output/
+runs/
+*.csv.gz
+*.xml.gz
 
 # --- konfiguracja lokalna ---
 .env
