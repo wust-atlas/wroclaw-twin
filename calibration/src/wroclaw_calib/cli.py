@@ -1,4 +1,5 @@
 """Command line: wroclaw-calib targets | score | baseline | report | calibrate | study."""
+
 from __future__ import annotations
 
 import argparse
@@ -9,24 +10,51 @@ from . import settings
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="wroclaw-calib")
-    ap.add_argument("--config", help="calibration YAML (default: calibration/configs/calibration.yaml)")
+    ap.add_argument(
+        "--config",
+        help="calibration YAML (default: calibration/configs/calibration.yaml)",
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("targets", help="build targets_v1 from the KBR 2024 files")
     t.add_argument("--only", choices=["mode_share", "counts"])
-    sc = sub.add_parser("score", help="mode-share metrics and loss for one run directory")
+    sc = sub.add_parser(
+        "score", help="mode-share metrics and loss for one run directory"
+    )
     sc.add_argument("run_dir")
-    sc.add_argument("--all-agents", action="store_true", help="no person filter (residents and visitors)")
-    b = sub.add_parser("baseline", help="residents-only table for several runs against the targets")
+    sc.add_argument(
+        "--all-agents",
+        action="store_true",
+        help="no person filter (residents and visitors)",
+    )
+    b = sub.add_parser(
+        "baseline", help="residents-only table for several runs against the targets"
+    )
     b.add_argument("--out", required=True)
     b.add_argument("runs", nargs="+", help="label=run_dir")
-    r = sub.add_parser("report", help="SimWrapper run report (dashboard-calib-*.yaml) for runs, sessions or a calibration workdir")
-    r.add_argument("paths", nargs="+", help="run dirs, session dirs (with runs/) or calibration workdirs (with calib.db)")
-    r.add_argument("--out", help="folder for the dashboards (default: the single path given)")
-    r.add_argument("--network-run", default="best",
-                   help="run id for the network tab (default: lowest sum of absolute errors; 'none' to skip)")
+    r = sub.add_parser(
+        "report",
+        help="SimWrapper run report (dashboard-calib-*.yaml) for runs, sessions or a calibration workdir",
+    )
+    r.add_argument(
+        "paths",
+        nargs="+",
+        help="run dirs, session dirs (with runs/) or calibration workdirs (with calib.db)",
+    )
+    r.add_argument(
+        "--out", help="folder for the dashboards (default: the single path given)"
+    )
+    r.add_argument(
+        "--network-run",
+        default="best",
+        help="run id for the network tab (default: lowest sum of absolute errors; 'none' to skip)",
+    )
     c = sub.add_parser("calibrate", help="run or continue the ASC calibration study")
-    c.add_argument("--trials", type=int, help="number of trials (default: calibration.trials)")
-    sub.add_parser("study", help="print the study as a table (matsim.calibration.study_as_df)")
+    c.add_argument(
+        "--trials", type=int, help="number of trials (default: calibration.trials)"
+    )
+    sub.add_parser(
+        "study", help="print the study as a table (matsim.calibration.study_as_df)"
+    )
     a = ap.parse_args(argv)
     s = settings.load(a.config)
     if a.cmd == "targets":
@@ -37,12 +65,22 @@ def main(argv=None):
     elif a.cmd == "score":
         from .scorer import score
 
-        print(json.dumps(score(a.run_dir, s, target_path(s), residents_only=not a.all_agents), indent=2))
+        print(
+            json.dumps(
+                score(a.run_dir, s, target_path(s), residents_only=not a.all_agents),
+                indent=2,
+            )
+        )
     elif a.cmd == "baseline":
         from .report import baseline
 
         runs = dict(r.split("=", 1) for r in a.runs)
-        baseline(runs, s, target_path(s), s.path(a.out) if not a.out.startswith((".", "/")) else a.out)
+        baseline(
+            runs,
+            s,
+            target_path(s),
+            s.path(a.out) if not a.out.startswith((".", "/")) else a.out,
+        )
         print(f"written {a.out}")
     elif a.cmd == "report":
         import sys
@@ -52,11 +90,22 @@ def main(argv=None):
         if not a.out and len(a.paths) != 1:
             ap.error("report: --out is required with several paths")
         out = a.out or a.paths[0]
-        rep = runreport.build(a.paths, s, target_path(s), progress=lambda m: print(m, file=sys.stderr))
+        rep = runreport.build(
+            a.paths, s, target_path(s), progress=lambda m: print(m, file=sys.stderr)
+        )
         net = None if a.network_run == "none" else a.network_run
-        files = simwrapper.write(rep, out, cmd="wroclaw-calib report " + " ".join(sys.argv[2:]), network_run=net)
-        print(f"{len(rep.summary)} runs, {len(rep.skipped)} skipped; wrote {len(files)} dashboards to {out}")
-        print(f"view: cd {out} && simwrapper here   (then open the printed localhost URL)")
+        files = simwrapper.write(
+            rep,
+            out,
+            cmd="wroclaw-calib report " + " ".join(sys.argv[2:]),
+            network_run=net,
+        )
+        print(
+            f"{len(rep.summary)} runs, {len(rep.skipped)} skipped; wrote {len(files)} dashboards to {out}"
+        )
+        print(
+            f"view: cd {out} && simwrapper here   (then open the printed localhost URL)"
+        )
     elif a.cmd == "calibrate":
         from .calibrate import run
 

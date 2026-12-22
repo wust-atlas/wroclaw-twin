@@ -92,15 +92,21 @@ def test_bracketed_value_is_not_left():
 
 
 def test_mode_without_any_trip_still_gives_a_finite_step():
-    res = StepRule().step(START, {"walk": 50, "car": 40, "pt": 10, "bike": 0, "ride": 0}, TARGET)
+    res = StepRule().step(
+        START, {"walk": 50, "car": 40, "pt": 10, "bike": 0, "ride": 0}, TARGET
+    )
     assert all(math.isfinite(v) for v in res.constants.values())
     assert res.constants["bike"] + res.constants["ride"] > START["bike"] + START["ride"]
 
 
 def test_tolerance_is_the_smaller_of_absolute_and_relative():
-    assert asc_rule.within_tolerance(shifted(car=0.359), TARGET)          # 0.9 pp < min(1 pp, 3.5 pp)
-    assert not asc_rule.within_tolerance(shifted(car=0.362), TARGET)      # 1.2 pp
-    assert not asc_rule.within_tolerance(shifted(bike=0.067), TARGET)     # 0.7 pp > 10 % of 6 %
+    assert asc_rule.within_tolerance(
+        shifted(car=0.359), TARGET
+    )  # 0.9 pp < min(1 pp, 3.5 pp)
+    assert not asc_rule.within_tolerance(shifted(car=0.362), TARGET)  # 1.2 pp
+    assert not asc_rule.within_tolerance(
+        shifted(bike=0.067), TARGET
+    )  # 0.7 pp > 10 % of 6 %
 
 
 def test_converges_on_a_logit_model():

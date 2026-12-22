@@ -13,12 +13,21 @@ def test_sha256_matches_hashlib(tmp_path):
 
 
 def test_git_info_reports_dirty(tmp_path):
-
     def run(*a):
         subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
 
     run("init", "-q")
-    run("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x")
+    run(
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "x",
+    )
     info = manifest.git_info(tmp_path)
     assert len(info["commit"]) == 40 and info["dirty"] is False
     (tmp_path / "f").write_text("y")
@@ -28,7 +37,9 @@ def test_git_info_reports_dirty(tmp_path):
 def test_targets_manifest_records_sources_and_mapping(tmp_path):
     src = tmp_path / "src.xlsx"
     src.write_bytes(b"data")
-    m = manifest.targets_manifest({"microdata": src}, {"pieszo": "walk"}, "targets_v1", tmp_path)
+    m = manifest.targets_manifest(
+        {"microdata": src}, {"pieszo": "walk"}, "targets_v1", tmp_path
+    )
     assert m["sources"]["microdata"]["sha256"] == hashlib.sha256(b"data").hexdigest()
     assert m["sources"]["microdata"]["file"] == "src.xlsx"
     assert m["mode_mapping"] == {"pieszo": "walk"}

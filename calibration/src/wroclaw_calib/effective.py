@@ -1,4 +1,5 @@
 """Effective scoring values from output_config.xml (what MATSim actually used)."""
+
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
@@ -24,7 +25,13 @@ def scoring_values(output_config: Path) -> dict[str, str]:
         out.update({f"{key}.{k}": v for k, v in p.items() if k != "subpopulation"})
         for mp in sp.findall("parameterset[@type='modeParams']"):
             m = _params(mp)
-            out.update({f"{key}.modeParams[{m['mode']}].{k}": v for k, v in m.items() if k != "mode"})
+            out.update(
+                {
+                    f"{key}.modeParams[{m['mode']}].{k}": v
+                    for k, v in m.items()
+                    if k != "mode"
+                }
+            )
     return out
 
 
@@ -38,4 +45,8 @@ def _same(a: str | None, b: str | None) -> bool:
 def compare(a: Path, b: Path) -> dict[str, tuple[str | None, str | None]]:
     """Keys whose effective values differ between two output configs."""
     va, vb = scoring_values(a), scoring_values(b)
-    return {k: (va.get(k), vb.get(k)) for k in sorted(va.keys() | vb.keys()) if not _same(va.get(k), vb.get(k))}
+    return {
+        k: (va.get(k), vb.get(k))
+        for k in sorted(va.keys() | vb.keys())
+        if not _same(va.get(k), vb.get(k))
+    }

@@ -12,6 +12,7 @@ Schemas (see schema.py):
 Planned loss: per point, direction and hour, simulated * scale against target_d on the
 `calibration` split; the `validation` split (Ring 3) is never used for fitting.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,7 +20,9 @@ from pathlib import Path
 
 def map_points_to_links(count_targets: Path, network: Path) -> Path:
     """Assign each (point_id, direction) to a MATSim link id. Not implemented in v0."""
-    raise NotImplementedError("count point to link mapping needs the final network (out of scope for v0)")
+    raise NotImplementedError(
+        "count point to link mapping needs the final network (out of scope for v0)"
+    )
 
 
 def count_metrics(run_dir: Path, point_links: Path, scale: float) -> Path:

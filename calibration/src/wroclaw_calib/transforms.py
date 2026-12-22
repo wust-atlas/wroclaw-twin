@@ -3,6 +3,7 @@
 Same pattern as filter_persons / filter_modes in matsim-berlin calibrate.py, but the
 resident marker and the modes come from the YAML instead of a Berlin id prefix.
 """
+
 from __future__ import annotations
 
 from typing import Callable

@@ -14,6 +14,7 @@ matsim-tools 0.0.22 accepts a TerminationCondition but does not act on it
 (CalibratorBase.check_termination is a TODO). The driver stops the study itself
 once every mode is within `tolerance_abs` of its target.
 """
+
 from __future__ import annotations
 
 import json
@@ -70,21 +71,33 @@ def _paths(s: Settings) -> dict[str, Path]:
 
 def run(s: Settings, n_trials: int | None = None) -> "object":
     """Run (or continue) the study in calibration.workdir. Returns the optuna study."""
-    from matsim.calibration import ASCCalibrator, TerminationCondition, create_calibration, utils
+    from matsim.calibration import (
+        ASCCalibrator,
+        TerminationCondition,
+        create_calibration,
+        utils,
+    )
 
     c = s["calibration"]
     p = _paths(s)
     modes = list(s["modes"])
     target = target_dict(p["target"], s["population"]["name"], modes)
     tp, tt = transforms.from_settings(s, residents_only=True)
-    chain = {"default": utils.default_chain_scheduler, "true": True, "false": False}[str(c["chain_runs"]).lower()]
+    chain = {"default": utils.default_chain_scheduler, "true": True, "false": False}[
+        str(c["chain_runs"]).lower()
+    ]
     java = manifest.detect_java_version()
 
     with _cwd(p["workdir"]):
         study, objective = create_calibration(
             c["study_name"],
-            ASCCalibrator(modes, dict(c["initial"]), target, fixed_mode=s["fixed_mode"],
-                          lr=utils.linear_scheduler(**c["lr"])),
+            ASCCalibrator(
+                modes,
+                dict(c["initial"]),
+                target,
+                fixed_mode=s["fixed_mode"],
+                lr=utils.linear_scheduler(**c["lr"]),
+            ),
             str(p["jar"]),
             str(p["config"]),
             args=run_args(c["iterations"], c.get("args", "")),
@@ -101,16 +114,32 @@ def run(s: Settings, n_trials: int | None = None) -> "object":
             run_dir = Path("runs") / f"{trial.number:03d}"
             if not list(run_dir.glob("*output_config.xml")):
                 return
-            m = manifest.trial_manifest(run_dir, Path("params") / f"run{trial.number}.yaml", p["config"], p["jar"],
-                                        p["targets_manifest"], s.repo_root, java_version=java)
-            m["trial"] = {"number": trial.number, "state": str(trial.state),
-                          "asc": {k.split("-", 1)[1]: v for k, v in trial.params.items()},
-                          "shares": {mm: trial.user_attrs.get(f"{mm}_share") for mm in modes},
-                          "lr": {k: v for k, v in trial.user_attrs.items() if k.endswith("_rate")}}
-            (run_dir / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False))
+            m = manifest.trial_manifest(
+                run_dir,
+                Path("params") / f"run{trial.number}.yaml",
+                p["config"],
+                p["jar"],
+                p["targets_manifest"],
+                s.repo_root,
+                java_version=java,
+            )
+            m["trial"] = {
+                "number": trial.number,
+                "state": str(trial.state),
+                "asc": {k.split("-", 1)[1]: v for k, v in trial.params.items()},
+                "shares": {mm: trial.user_attrs.get(f"{mm}_share") for mm in modes},
+                "lr": {
+                    k: v for k, v in trial.user_attrs.items() if k.endswith("_rate")
+                },
+            }
+            (run_dir / "manifest.json").write_text(
+                json.dumps(m, indent=2, ensure_ascii=False)
+            )
             scorer.score(run_dir, s, p["target"], residents_only=True)
             if converged(trial, modes, c["tolerance_abs"]):
-                print(f"trial {trial.number}: all modes within {c['tolerance_abs']} of target, stopping")
+                print(
+                    f"trial {trial.number}: all modes within {c['tolerance_abs']} of target, stopping"
+                )
                 study.stop()
 
         study.optimize(objective, n_trials or c["trials"], callbacks=[after_trial])

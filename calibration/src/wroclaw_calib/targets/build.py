@@ -1,4 +1,5 @@
 """Build the KBR 2024 target set (targets_v1) and its manifest."""
+
 from __future__ import annotations
 
 import json

@@ -5,8 +5,12 @@ from wroclaw_calib import schema
 from wroclaw_calib.targets import microdata as md
 
 MAPPING = {
-    "pieszo": "walk", "rowerem": "bike", "autobusem/tramwajem": "pt",
-    "samochodem osobowym": "car", "taxi/uberem/boltem": "ride", "inne": "other",
+    "pieszo": "walk",
+    "rowerem": "bike",
+    "autobusem/tramwajem": "pt",
+    "samochodem osobowym": "car",
+    "taxi/uberem/boltem": "ride",
+    "inne": "other",
 }
 PASSENGER = "samochodem osobowym jako pasażer"
 MODES = ["walk", "car", "pt", "bike", "ride"]
@@ -31,10 +35,14 @@ def test_check_safe_rejects_address_columns():
 
 
 def test_assign_group_splits_car_driver_and_passenger():
-    t = trips([("samochodem osobowym", "samochodem osobowym jako kierowca", 1, 1.0),
-               ("samochodem osobowym", PASSENGER, 1, 1.0),
-               ("pieszo", None, 1, 1.0),
-               ("nieznany", None, 1, 1.0)])
+    t = trips(
+        [
+            ("samochodem osobowym", "samochodem osobowym jako kierowca", 1, 1.0),
+            ("samochodem osobowym", PASSENGER, 1, 1.0),
+            ("pieszo", None, 1, 1.0),
+            ("nieznany", None, 1, 1.0),
+        ]
+    )
     g = md.assign_group(t, MAPPING, PASSENGER)
     assert list(g) == ["car", "ride", "walk", "other"]
 
@@ -49,9 +57,16 @@ def test_group_shares_suppresses_small_cells():
 
 
 def test_mode_share_target_drops_other_and_renormalises():
-    t = trips([("pieszo", None, 40, 2.0), ("samochodem osobowym", "x", 20, 3.0),
-               ("autobusem/tramwajem", None, 10, 1.0), ("rowerem", None, 10, 1.0),
-               ("taxi/uberem/boltem", None, 10, 1.0), ("inne", None, 10, 2.0)])
+    t = trips(
+        [
+            ("pieszo", None, 40, 2.0),
+            ("samochodem osobowym", "x", 20, 3.0),
+            ("autobusem/tramwajem", None, 10, 1.0),
+            ("rowerem", None, 10, 1.0),
+            ("taxi/uberem/boltem", None, 10, 1.0),
+            ("inne", None, 10, 2.0),
+        ]
+    )
     t["grp"] = md.assign_group(t, MAPPING, PASSENGER)
     tgt = md.mode_share_target(t, MODES, min_n=10, source="KBR")
     schema.mode_share_target(tgt)
@@ -66,9 +81,15 @@ def test_mode_share_target_drops_other_and_renormalises():
 
 
 def test_mode_share_target_refuses_suppressed_mode():
-    t = trips([("pieszo", None, 40, 1.0), ("samochodem osobowym", "x", 20, 1.0),
-               ("autobusem/tramwajem", None, 10, 1.0), ("rowerem", None, 3, 1.0),
-               ("taxi/uberem/boltem", None, 10, 1.0)])
+    t = trips(
+        [
+            ("pieszo", None, 40, 1.0),
+            ("samochodem osobowym", "x", 20, 1.0),
+            ("autobusem/tramwajem", None, 10, 1.0),
+            ("rowerem", None, 3, 1.0),
+            ("taxi/uberem/boltem", None, 10, 1.0),
+        ]
+    )
     t["grp"] = md.assign_group(t, MAPPING, PASSENGER)
     with pytest.raises(ValueError, match="bike"):
         md.mode_share_target(t, MODES, min_n=10, source="KBR")

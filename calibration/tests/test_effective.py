@@ -26,7 +26,9 @@ def test_scoring_values_flattens_sets(tmp_path):
     v = effective.scoring_values(write(tmp_path, "a.xml"))
     assert v["scoring.learningRate"] == "1.0"
     assert v["scoringParameters[null].marginalUtilityOfMoney"] == "1.0"
-    assert v["scoringParameters[null].modeParams[car].monetaryDistanceRate"] == "-1.49E-4"
+    assert (
+        v["scoringParameters[null].modeParams[car].monetaryDistanceRate"] == "-1.49E-4"
+    )
     assert not any("activityParams" in k for k in v)
 
 
@@ -38,4 +40,10 @@ def test_compare_reports_only_differences(tmp_path):
 
 
 def test_compare_numeric_equality_ignores_formatting(tmp_path):
-    assert effective.compare(write(tmp_path, "a.xml", const="-0.73"), write(tmp_path, "b.xml", const="-0.730")) == {}
+    assert (
+        effective.compare(
+            write(tmp_path, "a.xml", const="-0.73"),
+            write(tmp_path, "b.xml", const="-0.730"),
+        )
+        == {}
+    )

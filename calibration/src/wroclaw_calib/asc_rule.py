@@ -21,6 +21,7 @@ One `StepRule` per chain of trials. The chain should keep one random seed, so th
 constants to shares is the same from trial to trial. Passing a tolerance check should be confirmed
 with fresh seeds. Running the simulations is the caller's job.
 """
+
 from __future__ import annotations
 
 import math
@@ -31,32 +32,51 @@ FIXED = "walk"
 COORDS = ("car", "pt", "u", "v")
 
 LR0, LR_MIN, LR_MAX, LR_GROW = 0.9, 0.25, 1.5, 1.5
-GAP_NOISE = 0.05                 # a response gap below this is treated as seed noise
-SECANT_MIN_DC = 0.1              # move needed before a slope is trusted
+GAP_NOISE = 0.05  # a response gap below this is treated as seed noise
+SECANT_MIN_DC = 0.1  # move needed before a slope is trusted
 CAP = {"car": 1.0, "pt": 1.0, "u": 0.05, "v": 0.3}
 CAP_MIN = {"car": 0.05, "pt": 0.05, "u": 0.02, "v": 0.05}
 CAP_GROW = 1.2
 BRACKET_WINDOW = 3
 
 
-def within_tolerance(shares: dict, target: dict, max_pp: float = 1.0, max_rel: float = 0.10) -> bool:
+def within_tolerance(
+    shares: dict, target: dict, max_pp: float = 1.0, max_rel: float = 0.10
+) -> bool:
     """Every mode within min(max_pp percentage points, max_rel of its target share)."""
-    return all(abs(shares[m] - target[m]) <= min(max_pp / 100, max_rel * target[m]) for m in MODES)
+    return all(
+        abs(shares[m] - target[m]) <= min(max_pp / 100, max_rel * target[m])
+        for m in MODES
+    )
 
 
 def _coords(c: dict) -> dict[str, float]:
-    return {"car": c["car"], "pt": c["pt"], "u": c["bike"] - c["ride"], "v": (c["bike"] + c["ride"]) / 2}
+    return {
+        "car": c["car"],
+        "pt": c["pt"],
+        "u": c["bike"] - c["ride"],
+        "v": (c["bike"] + c["ride"]) / 2,
+    }
 
 
 def _constants(k: dict) -> dict[str, float]:
-    return {FIXED: 0.0, "car": k["car"], "pt": k["pt"], "bike": k["v"] + k["u"] / 2, "ride": k["v"] - k["u"] / 2}
+    return {
+        FIXED: 0.0,
+        "car": k["car"],
+        "pt": k["pt"],
+        "bike": k["v"] + k["u"] / 2,
+        "ride": k["v"] - k["u"] / 2,
+    }
 
 
 def _responses(shares: dict) -> dict[str, float]:
     walk = math.log(shares[FIXED])
-    return {"car": math.log(shares["car"]) - walk, "pt": math.log(shares["pt"]) - walk,
-            "u": math.log(shares["bike"]) - math.log(shares["ride"]),
-            "v": math.log(shares["bike"] + shares["ride"]) - walk}
+    return {
+        "car": math.log(shares["car"]) - walk,
+        "pt": math.log(shares["pt"]) - walk,
+        "u": math.log(shares["bike"]) - math.log(shares["ride"]),
+        "v": math.log(shares["bike"] + shares["ride"]) - walk,
+    }
 
 
 def _smoothed_shares(counts: dict) -> dict[str, float]:
@@ -67,10 +87,10 @@ def _smoothed_shares(counts: dict) -> dict[str, float]:
 
 @dataclass
 class Step:
-    constants: dict[str, float]          # constants to run next
-    gap: dict[str, float]                # per coordinate: target response - simulated response
-    step: dict[str, float]               # per coordinate: change applied
-    limited: dict[str, str | None]       # per coordinate: "cap", "bracket" or None
+    constants: dict[str, float]  # constants to run next
+    gap: dict[str, float]  # per coordinate: target response - simulated response
+    step: dict[str, float]  # per coordinate: change applied
+    limited: dict[str, str | None]  # per coordinate: "cap", "bracket" or None
 
 
 class StepRule:
@@ -79,8 +99,8 @@ class StepRule:
     def __init__(self):
         self.lr = dict.fromkeys(COORDS, LR0)
         self.cap = dict(CAP)
-        self._prev = None                # (coords, responses, gap) of the previous trial
-        self._history = []               # [(coords, gap)] of all trials
+        self._prev = None  # (coords, responses, gap) of the previous trial
+        self._history = []  # [(coords, gap)] of all trials
 
     def step(self, constants: dict, counts: dict, target: dict) -> Step:
         """`counts`: trips per mode simulated with `constants`. `target`: share per mode."""
@@ -112,13 +132,25 @@ class StepRule:
         signal = abs(gap[i]) > GAP_NOISE and abs(prev_gap[i]) > GAP_NOISE
         overshoot = gap[i] * prev_gap[i] < 0
         if signal:
-            self.cap[i] = max(CAP_MIN[i], self.cap[i] / 2) if overshoot else min(CAP[i], self.cap[i] * CAP_GROW)
+            self.cap[i] = (
+                max(CAP_MIN[i], self.cap[i] / 2)
+                if overshoot
+                else min(CAP[i], self.cap[i] * CAP_GROW)
+            )
         moved = k[i] - prev_k[i]
         if abs(moved) >= min(SECANT_MIN_DC, CAP[i] / 2):
             slope = (y[i] - prev_y[i]) / moved
-            self.lr[i] = LR_MAX if slope <= LR0 / LR_MAX else max(LR_MIN / 10, min(LR_MAX, LR0 / slope))
+            self.lr[i] = (
+                LR_MAX
+                if slope <= LR0 / LR_MAX
+                else max(LR_MIN / 10, min(LR_MAX, LR0 / slope))
+            )
         elif signal:
-            self.lr[i] = max(LR_MIN, self.lr[i] / 2) if overshoot else min(LR_MAX, self.lr[i] * LR_GROW)
+            self.lr[i] = (
+                max(LR_MIN, self.lr[i] / 2)
+                if overshoot
+                else min(LR_MAX, self.lr[i] * LR_GROW)
+            )
 
     def _bracket(self, i: str) -> tuple[float, float, float] | None:
         """(inner low, inner high, interpolated value) if recent trials straddle the target."""
@@ -131,4 +163,8 @@ class StepRule:
         if x_lo >= x_hi:
             return None
         width = x_hi - x_lo
-        return x_lo + 0.1 * width, x_hi - 0.1 * width, x_lo + width * g_lo / (g_lo - g_hi)
+        return (
+            x_lo + 0.1 * width,
+            x_hi - 0.1 * width,
+            x_lo + width * g_lo / (g_lo - g_hi),
+        )

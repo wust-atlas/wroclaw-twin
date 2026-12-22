@@ -1,4 +1,5 @@
 """Load configs/calibration.yaml and resolve its paths."""
+
 from __future__ import annotations
 
 from pathlib import Path

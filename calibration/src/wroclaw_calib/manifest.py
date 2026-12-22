@@ -1,4 +1,5 @@
 """Provenance manifests: which inputs, code and environment produced a target set or a trial."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -22,10 +23,15 @@ def sha256(path: Path) -> str | None:
 
 def git_info(repo: Path) -> dict:
     def git(*args):
-        return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(
+            ["git", *args], cwd=repo, capture_output=True, text=True, check=True
+        ).stdout.strip()
 
     try:
-        return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+        return {
+            "commit": git("rev-parse", "HEAD"),
+            "dirty": bool(git("status", "--porcelain")),
+        }
     except (subprocess.CalledProcessError, FileNotFoundError):
         return {"commit": None, "dirty": None}
 
@@ -43,7 +49,9 @@ def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
-def targets_manifest(sources: dict[str, Path], mode_mapping: dict, version: str, repo: Path) -> dict:
+def targets_manifest(
+    sources: dict[str, Path], mode_mapping: dict, version: str, repo: Path
+) -> dict:
     return {
         "targets_version": version,
         "created": now(),
@@ -76,14 +84,23 @@ def _resolve(value: str | None, base: Path) -> Path | None:
 
 def detect_java_version() -> str | None:
     try:
-        r = subprocess.run(["java", "-version"], capture_output=True, text=True, check=True)
+        r = subprocess.run(
+            ["java", "-version"], capture_output=True, text=True, check=True
+        )
         return (r.stderr or r.stdout).splitlines()[0]
     except (subprocess.CalledProcessError, FileNotFoundError, IndexError):
         return None
 
 
-def trial_manifest(run_dir: Path, params_path: Path, template_config: Path, jar: Path,
-                   targets_manifest_path: Path, repo: Path, java_version: str | None = None) -> dict:
+def trial_manifest(
+    run_dir: Path,
+    params_path: Path,
+    template_config: Path,
+    jar: Path,
+    targets_manifest_path: Path,
+    repo: Path,
+    java_version: str | None = None,
+) -> dict:
     """Inputs one calibration trial actually used, read from its output_config.xml.
 
     Plans and network are the effective values (a chained run points at the previous
@@ -96,17 +113,25 @@ def trial_manifest(run_dir: Path, params_path: Path, template_config: Path, jar:
     run_dir, template_config = Path(run_dir), Path(template_config)
     cfgs = sorted(run_dir.glob("*output_config.xml"))
     if len(cfgs) != 1:
-        raise FileNotFoundError(f"expected one output_config.xml in {run_dir}, found {len(cfgs)}")
+        raise FileNotFoundError(
+            f"expected one output_config.xml in {run_dir}, found {len(cfgs)}"
+        )
     out_cfg = cfgs[0]
     base = template_config.resolve().parent
     plans = _resolve(_config_param(out_cfg, "plans", "inputPlansFile"), base)
-    template_plans = _resolve(_config_param(template_config, "plans", "inputPlansFile"), base)
+    template_plans = _resolve(
+        _config_param(template_config, "plans", "inputPlansFile"), base
+    )
     network = _resolve(_config_param(out_cfg, "network", "inputNetworkFile"), base)
     with open(targets_manifest_path, encoding="utf-8") as f:
         tm = json.load(f)
     with open(params_path, encoding="utf-8") as f:
         params_content = yaml.safe_load(f)
-    run_id = out_cfg.name[: -len(".output_config.xml")] if out_cfg.name != "output_config.xml" else run_dir.name
+    run_id = (
+        out_cfg.name[: -len(".output_config.xml")]
+        if out_cfg.name != "output_config.xml"
+        else run_dir.name
+    )
     return {
         "run_id": run_id,
         "created": now(),
@@ -116,10 +141,17 @@ def trial_manifest(run_dir: Path, params_path: Path, template_config: Path, jar:
         "params_content": params_content,
         "config_template": file_entry(template_config, repo),
         "output_config": file_entry(out_cfg, repo),
-        "plans": {**file_entry(plans, repo), "chained": plans != template_plans} if plans else None,
+        "plans": {**file_entry(plans, repo), "chained": plans != template_plans}
+        if plans
+        else None,
         "network": file_entry(network, repo) if network else None,
         "seed": _config_param(out_cfg, "global", "randomSeed"),
         "jar": file_entry(jar, repo),
-        "java_version": java_version if java_version is not None else detect_java_version(),
-        "targets": {"targets_version": tm.get("targets_version"), "manifest": file_entry(targets_manifest_path, repo)},
+        "java_version": java_version
+        if java_version is not None
+        else detect_java_version(),
+        "targets": {
+            "targets_version": tm.get("targets_version"),
+            "manifest": file_entry(targets_manifest_path, repo),
+        },
     }

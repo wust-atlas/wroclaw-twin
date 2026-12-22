@@ -2,16 +2,32 @@
 
 Loss is always the comparison of a target table with a metric table of the same kind.
 """
+
 from __future__ import annotations
 
 import pandas as pd
 
-MODE_SHARE_TARGET = ["population", "mode_group", "share", "n_trips_unweighted", "source", "definition"]
-MODE_SHARE_METRIC = ["run_id", "iteration", "population", "mode_group", "share", "n_trips"]
+MODE_SHARE_TARGET = [
+    "population",
+    "mode_group",
+    "share",
+    "n_trips_unweighted",
+    "source",
+    "definition",
+]
+MODE_SHARE_METRIC = [
+    "run_id",
+    "iteration",
+    "population",
+    "mode_group",
+    "share",
+    "n_trips",
+]
 
 # Counts (stub, v0): not produced from model output yet.
 COUNT_TARGET = ["point_id", "direction", "hour", "target_d", "split"]
 COUNT_METRIC = ["point_id", "link_id", "hour", "simulated", "scale"]
+
 
 class SchemaError(ValueError):
     pass
@@ -28,7 +44,9 @@ def check_shares(df: pd.DataFrame, name: str) -> pd.DataFrame:
     """Shares must sum to 1 per population."""
     for pop, s in df.groupby("population")["share"].sum().items():
         if abs(s - 1) > 1e-6:
-            raise SchemaError(f"{name}: shares for population {pop!r} sum to {s}, not 1")
+            raise SchemaError(
+                f"{name}: shares for population {pop!r} sum to {s}, not 1"
+            )
     return df
 
 
