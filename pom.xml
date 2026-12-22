@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>pl.wroclaw.twin</groupId>
+  <artifactId>wroclaw-matsim</artifactId>
+  <version>0.1-SNAPSHOT</version>
+  <packaging>jar</packaging>
+  <name>Wroclaw MATSim scenario</name>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+    <matsim.version>2025.0-PR3653</matsim.version>
+    <main.class>pl.wroclaw.twin.WroclawScenario</main.class>
+  </properties>
+
+  <!-- MATSim releases and the GeoTools artifacts it needs are not on Maven Central. -->
+  <repositories>
+    <repository>
+      <id>matsim-releases</id>
+      <url>https://repo.matsim.org/repository/matsim</url>
+    </repository>
+    <repository>
+      <id>osgeo-releases</id>
+      <url>https://repo.osgeo.org/repository/release/</url>
+    </repository>
+  </repositories>
+
+  <!-- Take the versions of shared libraries from MATSim's own build, so they match what it was tested with. -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.matsim</groupId>
+        <artifactId>matsim-all</artifactId>
+        <version>${matsim.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.matsim</groupId>
+      <artifactId>matsim</artifactId>
+      <version>${matsim.version}</version>
+    </dependency>
+    <!-- MATSimApplication: the "run" command line that the calibration calls. -->
+    <dependency>
+      <groupId>org.matsim.contrib</groupId>
+      <artifactId>application</artifactId>
+      <version>${matsim.version}</version>
+    </dependency>
+  </dependencies>
+
+  <!-- "java -jar target/wroclaw-matsim.jar" with the libraries next to it in target/lib.
+       Keeping the libraries as separate jars leaves their service files and manifests untouched. -->
+  <build>
+    <finalName>wroclaw-matsim</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration>
+          <archive>
+            <manifest>
+              <mainClass>${main.class}</mainClass>
+              <addClasspath>true</addClasspath>
+              <classpathPrefix>lib/</classpathPrefix>
+            </manifest>
+          </archive>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.8.1</version>
+        <executions>
+          <execution>
+            <id>runtime-libraries</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-dependencies</goal>
+            </goals>
+            <configuration>
+              <includeScope>runtime</includeScope>
+              <outputDirectory>${project.build.directory}/lib</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
