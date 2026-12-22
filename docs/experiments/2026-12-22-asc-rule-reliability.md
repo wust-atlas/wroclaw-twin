@@ -104,6 +104,19 @@ the A chains and a toy model, so it is judged on seeds that neither saw, and mos
 
 The runs of E use the old rule with the wider caps, as written above.
 
+## G. Is congestion in the small sample the reason why the constants do not transfer?
+
+Added at 06:33, after B had failed: at 10% the car share is higher and the pt share lower than at 1%, and with the
+same constants and seed cars are about 40% faster at 10%. Hypothesis: at 1% one simulated car stands for 100, so with
+flow capacity scaled to 0.01 links with little capacity let a car through only every few minutes. That delay comes from
+the sample size, not from demand.
+
+Test: 1% runs with the constants of the B chain with the lowest car constant, seeds 3001 and 3002, flow capacity factor
+0.02, 0.04 and 1 (storage = flow^0.75, as in the present configs). Compared with the 10% run of the same constants.
+
+- **G1, supported if** car speed (km travelled / time) rises with the factor, and at one of the factors both the speed
+  is within 10% of the 10% run and every mode share is within the tolerance of A of the 10% run.
+
 ## Results
 
 To be added.
