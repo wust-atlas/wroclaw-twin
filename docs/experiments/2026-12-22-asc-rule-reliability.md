@@ -1,0 +1,66 @@
+# ASC calibration: reliability of the step rule, transfer to 10%, and checks beyond mode shares (2026-12-22)
+
+Status: **protocol**. The sections up to "Results" were written and committed before the runs.
+
+Mode-share targets, simulated shares and calibrated constants are not in this file: they are derived from the
+KBR microdata, which may not be published.
+
+## Why
+
+The step rule (`wroclaw_calib.asc_rule.StepRule`) was changed several times on 2026-12-14 while it ran, on
+the same four chains it was then judged on. How it does from a fresh start is not known. The same session
+left two open points: the car constant ended 0.24 apart between chains, and nothing but mode shares was checked.
+
+## A. How reliably does the frozen rule converge?
+
+`asc_rule.py` is frozen: its hash is in each session's `session.json`, and a session refuses to go on with another.
+
+| | |
+|---|---|
+| Runs | 1%, 100 iterations, `config/config_1pct_calib.xml`, one thread per run |
+| Starts | `run_config` and `berlin_initial` (used in tuning); `zero` (all constants 0) and `car_heavy` (car 3, pt 0, bike -3, ride -3), both new |
+| Chain seeds | 1001, 1002, 1003: new. 4 starts x 3 seeds = 12 chains |
+| Validation seeds | 2001, 2002 |
+| Limit | 20 trials per chain |
+| Tolerance | every mode within min(1 pp, 10% of target) |
+
+A chain passes when a trial and both validation runs are within tolerance on every mode. Criteria:
+
+- **A1, reliability:** at least 10 of the 12 chains pass.
+- **A2, speed:** the median number of trials to a pass is at most 12, counting chains that never pass as above 20.
+- **A3, no luck:** a chain stops at the first trial that looks good, so its own runs flatter it. The constants of
+  each passed chain are run with 4 more seeds (3001-3004) that nothing else used. The mean share over these 4 is
+  within tolerance on every mode, for at least 90% of the passed chains.
+
+Reported without a criterion: spread of the constants between passed chains, failed validations, results for
+the two new starts on their own.
+
+## B. Do 1% constants work at 10%?
+
+The 10% plans with capacity factors 0.1 (flow) and 0.1778 (storage), 100 iterations. Constants: the passed chains
+with the lowest and the highest car constant, seed 3001 (a second seed if time allows).
+
+- **B1:** every mode at 10% is within tolerance of the target.
+- **B2:** every mode at 10% is within the same tolerance of the mean of the 1% runs with these constants.
+
+## C. Does the calibrated model match KBR beyond mode shares?
+
+Residents' trips of the A3 runs against the weighted KBR trips, per mode: mean and median distance and duration.
+
+- **C1:** the ratio model / KBR of the mean is within 0.8-1.25, for each mode, separately for distance and duration.
+
+Bike and ride are also compared by distance band. No parameter is changed on the basis of C.
+
+## D. Why is the car constant poorly identified?
+
+Hypothesis: the car share is close to its ceiling. Only residents with a car available can drive
+(`considerCarAvailability`), so above some constant nearly everyone who can drive does, and the share stops
+responding. Sweep of the car constant (0, 0.75, 1.5, 2.5, 4, 8), the other constants fixed at those of one passed
+chain, seed 3001.
+
+- **D1, supported if** the car share at the calibrated constant is at least 90% of the share at 8, and the slope
+  of ln(car/walk) per unit of constant around the calibrated value is less than a third of the slope below 0.75.
+
+## Results
+
+To be added.
