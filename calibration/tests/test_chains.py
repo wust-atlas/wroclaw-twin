@@ -6,7 +6,7 @@ import math
 import pytest
 
 from wroclaw_calib.asc_rule import MODES
-from wroclaw_calib.chains import Chain, Session, drive
+from wroclaw_calib.chains import Chain, Session, check_settings, drive
 from wroclaw_calib.simulation import Job, Result, run_all
 
 TARGET = {"walk": 0.30, "car": 0.35, "pt": 0.20, "bike": 0.06, "ride": 0.09}
@@ -81,6 +81,55 @@ def test_a_failed_run_is_repeated_once():
     assert c.jobs() == [job]
     c.add(Result(job, "failed", note="boom"))
     assert c.state == "failed" and c.jobs() == []
+
+
+def test_failures_are_counted_per_run():
+    """One failure in each of two validation runs is not the same run failing twice."""
+    c = chain()
+    finish(c, TARGET)
+    for job in c.jobs():
+        c.add(Result(job, "failed", note="boom"))
+    assert c.state == "validating" and len(c.jobs()) == 2
+
+
+def test_a_validation_run_that_ends_after_the_chain_failed_is_accepted(tmp_path):
+    """Also when the session is replayed: the result is already in results.jsonl then."""
+
+    class Slow(Fake):
+        polls = 0
+
+        def poll(self):
+            self.polls += 1
+            if self.job.seed == 8:
+                return Result(self.job, "failed", note="boom")
+            if self.job.kind == "validation" and self.polls < 5:
+                return None
+            return Result(self.job, "ok", counts(TARGET))
+
+    for _ in range(2):
+        c = chain()
+        drive([c], Slow, Session(tmp_path), TARGET, 3, poll_s=0, log=lambda _: None)
+        assert c.state == "failed"
+    assert [r.job.seed for r in Session(tmp_path).load()] == [1, 8, 8, 9]
+
+
+def test_an_unfinished_last_line_is_dropped(tmp_path):
+    s = Session(tmp_path)
+    s.append(Result(Job("a", {}, 1), "ok", {"walk": 1}))
+    with open(s.results, "a") as f:
+        f.write('{"job": {"run')
+    s.open({})
+    s.append(Result(Job("b", {}, 1), "ok", {"walk": 1}))
+    assert [r.job.run_id for r in s.load()] == ["a", "b"]
+
+
+def test_settings_that_cannot_work_are_refused():
+    ok = {"seeds": [1], "validation_seeds": [2], "step_cap": {"u": 1.0}}
+    check_settings(ok)
+    with pytest.raises(ValueError, match="validate nothing"):
+        check_settings({**ok, "validation_seeds": [1, 2]})
+    with pytest.raises(ValueError, match="step_cap u"):
+        check_settings({**ok, "step_cap": {"u": 0}})
 
 
 def test_unexpected_result_is_refused():

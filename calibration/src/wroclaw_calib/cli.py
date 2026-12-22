@@ -55,7 +55,7 @@ def main(argv=None):
     c.add_argument(
         "--trials",
         type=int,
-        help="step_rule: trial limit per chain; matsim_tools: number of trials (default: from the YAML)",
+        help="step_rule: trial limit per chain, the same when a session is resumed; matsim_tools: number of trials (default: from the YAML)",
     )
     sub.add_parser("study", help="print the trials of calibration.workdir as a table")
     a = ap.parse_args(argv)

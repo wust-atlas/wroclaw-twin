@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import csv
 import fcntl
+import io
 import json
+import os
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import partial
@@ -49,7 +51,9 @@ class Chain:
                 f"start {self.start}: need a constant for each of {MODES}, {FIXED} 0"
             )
         self.constants = {m: float(given[m]) for m in MODES}
-        self.trial, self.state, self.failures = 0, "running", 0
+        self.trial, self.state = 0, "running"
+        self.failures: dict[str, int] = {}  # per run id
+        self._late: list[Job] = []  # still running when the chain failed
         self.trial_result: Result | None = None
         self.validation: dict[int, Result] = {}
 
@@ -75,16 +79,20 @@ class Chain:
         return asc_rule.within_tolerance(r.shares, self.target, **self.tolerance)
 
     def add(self, r: Result) -> None:
+        if r.job in self._late:
+            self._late.remove(r.job)
+            return
         if r.job not in self.jobs():
             raise ValueError(
                 f"{self.name}: unexpected result {r.job.run_id} (state {self.state}, trial {self.trial})"
             )
         if not r.ok:
-            self.failures += 1
-            if self.failures >= MAX_FAILURES:
+            rid = r.job.run_id
+            self.failures[rid] = self.failures.get(rid, 0) + 1
+            if self.failures[rid] >= MAX_FAILURES:
+                self._late = [j for j in self.jobs() if j.run_id != rid]
                 self.state = "failed"
             return
-        self.failures = 0
         if self.state == "running":
             self.trial_result, self.validation = r, {}
             if self.within(r):
@@ -113,6 +121,13 @@ class Chain:
 # ---------------------------------------------------------------- session on disk
 
 
+def _write(path: Path, text: str) -> None:
+    """Replace a file at once, so that a crash leaves the old one or the new one, not a part."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
 class Session:
     """session.json (what was asked for), results.jsonl (every finished run), trajectory.csv, chains.json."""
 
@@ -133,15 +148,17 @@ class Session:
 
     def open(self, spec: dict) -> None:
         """Create the session, or check that it was started with the same inputs."""
+        self._drop_torn_line()
         path = self.dir / "session.json"
         spec = json.loads(json.dumps(spec))
         if not path.exists():
-            path.write_text(
+            _write(
+                path,
                 json.dumps(
                     {"created": manifest.now(), "spec": spec},
                     indent=2,
                     ensure_ascii=False,
-                )
+                ),
             )
             return
         old = json.loads(path.read_text())["spec"]
@@ -150,6 +167,14 @@ class Session:
             raise RuntimeError(
                 f"{self.dir} was started with different {', '.join(diff)}; use a new workdir"
             )
+
+    def _drop_torn_line(self) -> None:
+        """A crash or a full disk can leave the last line of results.jsonl unfinished. That run is repeated."""
+        if self.results.exists():
+            data = self.results.read_bytes()
+            whole = data.rfind(b"\n") + 1
+            if whole < len(data):
+                os.truncate(self.results, whole)
 
     def load(self) -> list[Result]:
         if not self.results.exists():
@@ -160,15 +185,19 @@ class Session:
     def append(self, r: Result) -> None:
         with open(self.results, "a") as f:
             f.write(json.dumps(r.to_dict()) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
 
     def write_summary(self, chains: list[Chain], target: dict) -> None:
         rows = [trajectory_row(r, target) for r in self.load()]
         if rows:
-            with open(self.dir / "trajectory.csv", "w", newline="") as f:
-                w = csv.DictWriter(f, fieldnames=list(rows[0]))
-                w.writeheader()
-                w.writerows(rows)
-        (self.dir / "chains.json").write_text(
+            f = io.StringIO()
+            w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+            _write(self.dir / "trajectory.csv", f.getvalue())
+        _write(
+            self.dir / "chains.json",
             json.dumps(
                 {
                     c.name: {
@@ -179,7 +208,7 @@ class Session:
                     for c in chains
                 },
                 indent=2,
-            )
+            ),
         )
 
 
@@ -256,6 +285,7 @@ def session_spec(s, sim: Simulator, target: dict) -> dict:
     c = s["calibration"]
     return {
         "targets": target,
+        "population": dict(s["population"]),
         "starts": c["starts"],
         "seeds": c["seeds"],
         "validation_seeds": c["validation_seeds"],
@@ -272,12 +302,26 @@ def session_spec(s, sim: Simulator, target: dict) -> dict:
     }
 
 
+def check_settings(c: dict) -> None:
+    """Settings that would calibrate wrongly or crash after hours of runs."""
+    both = sorted(set(c["seeds"]) & set(c["validation_seeds"]))
+    if both:
+        raise ValueError(
+            f"seeds {both} are in both seeds and validation_seeds: they would validate nothing"
+        )
+    for i, cap in (c.get("step_cap") or {}).items():
+        if i in asc_rule.CAP_MIN and not cap >= asc_rule.CAP_MIN[i]:
+            raise ValueError(
+                f"step_cap {i}: {cap} is below the smallest cap of the rule, {asc_rule.CAP_MIN[i]}"
+            )
+
+
 def write_constants(path: Path, base_params: dict, constants: dict, note: str) -> None:
     """Params YAML that can be passed to the jar with --yaml."""
     body = yaml.safe_dump(
         params_with_constants(base_params, constants), sort_keys=False
     )
-    path.write_text(f"# {note}\n{body}")
+    _write(path, f"# {note}\n{body}")
 
 
 def run(s, max_trials: int | None = None) -> list[Chain]:
@@ -289,6 +333,7 @@ def run(s, max_trials: int | None = None) -> list[Chain]:
         raise ValueError(
             f"the step rule is written for modes {MODES} with {FIXED} fixed"
         )
+    check_settings(c)
     sim = Simulator(s, s.path(c["workdir"]), c["iterations"])
     target = target_dict(sim.target, s["population"]["name"], list(MODES))
     chains = [
