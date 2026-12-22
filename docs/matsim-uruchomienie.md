@@ -53,3 +53,8 @@ grep ERROR output/run-1pct-modeparams/logfileWarningsErrors.log
 Plany nazywają aktywności `typ_sekundy` (np. `work_28800`). Wpisy `activityParams` dla nich (8 typów,
 co 10 minut do 24 h) generuje `WroclawScenario.prepareConfig`, dlatego nie ma ich w XML. Nowy typ
 aktywności w planach trzeba dopisać do listy w tej klasie.
+
+## 6. Kalibracja
+
+Do kalibracji służy `config/config_1pct_calib.xml` (100 iteracji, wybór planu `ChangeExpBeta`, wygaszana
+innowacja). Uruchamia go `wroclaw-calib calibrate`, zob. `calibration/README.md`.
