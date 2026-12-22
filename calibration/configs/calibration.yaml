@@ -50,19 +50,45 @@ mode_mapping:                                    # KBR STagr1 -> MATSim mode gro
 car_passenger_st1: samochodem osobowym jako pasażer
 
 calibration:
-  study_name: calib
-  workdir: runs/calibration                    # gitignored: calib.db, params/, runs/
+  method: step_rule                             # step_rule (chains.py) or matsim_tools (calibrate.py)
+  workdir: runs/asc-calibration                 # gitignored; one session per workdir, resumed when it exists
   jar: target/wroclaw-matsim.jar
-  config: config/config_1pct_run.xml          # its constants are overridden by --yaml
+  config: config/config_1pct_calib.xml          # its constants are overridden by --yaml
   base_params: calibration/configs/base_params.yaml
-  iterations: 3                                 # per trial; 1% proof-of-run setting
-  trials: 2
-  args: ""                                      # extra CLI args passed to the jar
-  jvm_args: "-Xmx6g"
-  tolerance_abs: 0.005                          # 0.5 pp; Wroclaw choice, matsim-berlin calibrate.py has no tolerance.
-  lr: {start: 0.8, end: 1.4, interval: 15}      # matsim-berlin calibrate.py
-  chain_runs: default                           # matsim.calibration.utils.default_chain_scheduler
-  # Placeholder ASCs: matsim-berlin v7.1.1 calibrate.py `initial`, uncalibrated for Wroclaw.
-  # Two constant sets are in use. These starting values feed the calibrator loop and are passed via
-  # --yaml, which overrides the modeParams constants in config/config_1pct_run.xml (used by runs without --yaml).
-  initial: {bike: -1.208608, pt: -1.118097, car: -1.857432, ride: -5.1}
+  iterations: 100
+  # Everything single-threaded, one JVM per run: the mobsim then skips MATSim's thread hand-over, which
+  # is most of the run time at 1%. No events, graphs or plans on the way; trips every 10 iterations.
+  args: >-
+    --config:global.numberOfThreads=1 --config:qsim.numberOfThreads=1
+    --config:controller.createGraphsInterval=0 --config:controller.writeEventsInterval=0
+    --config:controller.writePlansInterval=0 --config:controller.writeTripsInterval=10
+  jvm_args: "-Xmx3g -XX:+UseSerialGC"
+  parallel: 4                                   # runs at once; about 1.5 GB and one core each
+  timeout_s: 3600                               # per run
+  min_free_disk_gb: 10
+  keep_iterations: false                        # false: of ITERS/ only the trips files are kept
+  # A chain per start and seed. It passes when a trial and one run per validation seed are all within
+  # tolerance: every mode within min(max_pp percentage points, max_rel of its target).
+  seeds: [1001, 1002]
+  validation_seeds: [2001, 2002]
+  max_trials: 20
+  tolerance: {max_pp: 1.0, max_rel: 0.10}
+  step_cap: {}                                  # largest step per coordinate (car, pt, u, v), see asc_rule.CAP
+  # Starting constants, uncalibrated for Wroclaw; walk is 0. Both from matsim-berlin v7.1.1:
+  # run_config = its 1pct config (as in config/config_1pct_run.xml), berlin_initial = `initial` of calibrate.py.
+  starts:
+    run_config: {car: -0.734735, pt: -1.545771, bike: -1.233384, ride: -6.239458}
+    berlin_initial: {car: -1.857432, pt: -1.118097, bike: -1.208608, ride: -5.1}
+
+  matsim_tools:                                 # used with method: matsim_tools
+    study_name: calib
+    workdir: runs/calibration                   # gitignored: calib.db, params/, runs/
+    config: config/config_1pct_run.xml
+    iterations: 3                               # per trial; proof-of-run setting
+    args: ""                                    # not shared with step_rule: threads change the random streams
+    jvm_args: "-Xmx6g"
+    trials: 2
+    tolerance_abs: 0.005                        # 0.5 pp; Wroclaw choice, matsim-berlin calibrate.py has no tolerance
+    lr: {start: 0.8, end: 1.4, interval: 15}    # matsim-berlin calibrate.py
+    chain_runs: default                         # matsim.calibration.utils.default_chain_scheduler
+    initial: {bike: -1.208608, pt: -1.118097, car: -1.857432, ride: -5.1}   # matsim-berlin calibrate.py

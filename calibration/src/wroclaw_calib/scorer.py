@@ -157,6 +157,12 @@ def mode_share_metrics(run_dir: Path, s, residents_only: bool = True) -> pd.Data
     )
 
 
+def read_counts(run_dir: Path) -> dict[str, int]:
+    """Trips per mode as `score` wrote them to <run_dir>/calib."""
+    m = pd.read_csv(Path(run_dir) / "calib" / "metrics_mode_share.csv")
+    return {k: int(n) for k, n in zip(m.mode_group, m.n_trips)}
+
+
 def iteration_trip_files(run_dir: Path) -> dict[int, Path]:
     """{iteration: ITERS/it.N/*.N.trips.csv.gz} for the iterations that wrote a trips file."""
     out = {}

@@ -45,6 +45,38 @@ def file_entry(path: Path, base: Path | None = None) -> dict:
     return {"file": path.name, "path": str(shown), "sha256": sha256(path)}
 
 
+def jar_entry(jar: Path, base: Path | None = None) -> dict:
+    """The jar plus a digest of the libraries next to it: the jar alone holds only the scenario class."""
+    libs = sorted((Path(jar).parent / "lib").glob("*.jar"))
+    h = hashlib.sha256()
+    for p in libs:
+        h.update(f"{p.name}:{p.stat().st_size}\n".encode())
+    return {
+        **file_entry(jar, base),
+        "libs": {"count": len(libs), "names_sizes_sha256": h.hexdigest()},
+    }
+
+
+def package_sha256() -> str:
+    """Digest of this package's source files: says which code ran even when the checkout was dirty."""
+    root = Path(__file__).parent
+    h = hashlib.sha256()
+    for p in sorted(root.rglob("*.py")):
+        h.update(f"{p.relative_to(root)}:{sha256(p)}\n".encode())
+    return h.hexdigest()
+
+
+def config_inputs(config: Path, base: Path | None = None) -> dict:
+    """Input files named in a config XML, with their hashes."""
+    found = {
+        "plans": _config_param(config, "plans", "inputPlansFile"),
+        "network": _config_param(config, "network", "inputNetworkFile"),
+        "households": _config_param(config, "households", "inputFile"),
+    }
+    folder = Path(config).resolve().parent
+    return {k: file_entry(_resolve(v, folder), base) for k, v in found.items() if v}
+
+
 def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
@@ -136,6 +168,7 @@ def trial_manifest(
         "run_id": run_id,
         "created": now(),
         "package_version": __version__,
+        "package_sha256": package_sha256(),
         "git": git_info(repo),
         "params": file_entry(params_path, repo),
         "params_content": params_content,
@@ -146,7 +179,7 @@ def trial_manifest(
         else None,
         "network": file_entry(network, repo) if network else None,
         "seed": _config_param(out_cfg, "global", "randomSeed"),
-        "jar": file_entry(jar, repo),
+        "jar": jar_entry(jar, repo),
         "java_version": java_version
         if java_version is not None
         else detect_java_version(),

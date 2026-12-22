@@ -48,13 +48,16 @@ def main(argv=None):
         default="best",
         help="run id for the network tab (default: lowest sum of absolute errors; 'none' to skip)",
     )
-    c = sub.add_parser("calibrate", help="run or continue the ASC calibration study")
+    c = sub.add_parser(
+        "calibrate",
+        help="run or continue the ASC calibration (calibration.method: step_rule or matsim_tools)",
+    )
     c.add_argument(
-        "--trials", type=int, help="number of trials (default: calibration.trials)"
+        "--trials",
+        type=int,
+        help="step_rule: trial limit per chain, the same when a session is resumed; matsim_tools: number of trials (default: from the YAML)",
     )
-    sub.add_parser(
-        "study", help="print the study as a table (matsim.calibration.study_as_df)"
-    )
+    sub.add_parser("study", help="print the trials of calibration.workdir as a table")
     a = ap.parse_args(argv)
     s = settings.load(a.config)
     if a.cmd == "targets":
@@ -107,14 +110,27 @@ def main(argv=None):
             f"view: cd {out} && simwrapper here   (then open the printed localhost URL)"
         )
     elif a.cmd == "calibrate":
-        from .calibrate import run
+        if s["calibration"]["method"] == "matsim_tools":
+            from .calibrate import run
 
-        run(s, a.trials)
+            run(s, a.trials)
+            return
+        from .chains import run as run_chains
+
+        chains = run_chains(s, a.trials)
+        for ch in chains:
+            print(f"{ch.name}: {ch.state} after {ch.trial + 1} trials")
+        if not any(ch.state == "passed" for ch in chains):
+            raise SystemExit(1)
     elif a.cmd == "study":
+        trajectory = s.path(s["calibration"]["workdir"]) / "trajectory.csv"
+        if s["calibration"]["method"] == "step_rule":
+            print(trajectory.read_text(), end="")
+            return
         import optuna
         from matsim.calibration import study_as_df
 
-        c = s["calibration"]
+        c = s["calibration"]["matsim_tools"]
         db = s.path(c["workdir"]) / f"{c['study_name']}.db"
         study = optuna.load_study(study_name=c["study_name"], storage=f"sqlite:///{db}")
         import pandas as pd
