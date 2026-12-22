@@ -1,9 +1,11 @@
 package pl.wroclaw.twin;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import org.matsim.api.core.v01.Id;
 import org.matsim.api.core.v01.Scenario;
@@ -23,6 +25,8 @@ import jakarta.inject.Inject;
  *
  * <p>With equal constants for everyone the choice between two modes depends on trip length alone, and modes with
  * nearly equal cost per km (bike and ride) swap hundreds of trips on a tiny change of a constant.
+ *
+ * <p>matsim-berlin (GNU GPL v2) has taste variation too. Only the idea is shared; no code is copied from it.
  */
 final class TasteVariationScoringParameters implements ScoringParametersForPerson {
 
@@ -37,7 +41,8 @@ final class TasteVariationScoringParameters implements ScoringParametersForPerso
 		this.base = new SubpopulationScoringParameters(scenario);
 		this.scenario = scenario;
 		this.taste = taste;
-		this.modes = Set.of(taste.modes.split(","));
+		this.modes = Arrays.stream(taste.modes.split(",")).map(String::trim).filter(m -> !m.isEmpty())
+				.collect(Collectors.toUnmodifiableSet());
 	}
 
 	@Override

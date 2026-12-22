@@ -2,6 +2,7 @@ package pl.wroclaw.twin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -145,6 +146,32 @@ class WroclawScenarioTest {
 	@Test
 	void tasteVariationChangesTheChoices() {
 		assertNotEquals(events("same", 0, true), events("varied", 3, true));
+	}
+
+	@Test
+	void residentsGetTheConfigConstantPlusTheirDeviationAndOthersTheConfigConstant() {
+		Scenario scenario = scenario("constants", 2);
+		Config config = scenario.getConfig();
+		config.scoring().getModes().get("bike").setConstant(-1.5);
+		TasteVariationConfigGroup taste = ConfigUtils.addOrGetModule(config, TasteVariationConfigGroup.class);
+		taste.modes = "car, bike";
+		var parameters = new TasteVariationScoringParameters(scenario, taste);
+
+		Person resident = scenario.getPopulation().getPersons().get(Id.createPersonId("p1"));
+		var own = parameters.getScoringParameters(resident).modeParams;
+		assertEquals(-1.5 + 2 * TasteVariationScoringParameters.deviation("p1", "bike", taste.seed),
+				own.get("bike").constant, 1e-9);
+		assertEquals(config.scoring().getModes().get("pt").getConstant(), own.get("pt").constant, 1e-9);
+
+		Person visitor = scenario.getPopulation().getFactory().createPerson(Id.createPersonId("v1"));
+		PopulationUtils.putSubpopulation(visitor, "external");
+		assertEquals(-1.5, parameters.getScoringParameters(visitor).modeParams.get("bike").constant, 1e-9);
+	}
+
+	@Test
+	void negativeSigmaIsRefused() {
+		Controler controler = new Controler(scenario("negative", -1));
+		assertThrows(IllegalArgumentException.class, () -> new WroclawScenario().prepareControler(controler));
 	}
 
 	@Test

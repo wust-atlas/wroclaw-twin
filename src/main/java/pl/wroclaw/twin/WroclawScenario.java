@@ -73,6 +73,9 @@ public class WroclawScenario extends MATSimApplication {
 	protected void prepareControler(Controler controler) {
 		TasteVariationConfigGroup taste =
 				ConfigUtils.addOrGetModule(controler.getConfig(), TasteVariationConfigGroup.class);
+		if (!(taste.sigma >= 0)) {
+			throw new IllegalArgumentException("tasteVariation.sigma must be 0 or more, is " + taste.sigma);
+		}
 		if (taste.sigma > 0) {
 			controler.addOverridingModule(new AbstractModule() {
 				@Override
