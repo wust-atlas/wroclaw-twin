@@ -1,4 +1,6 @@
-"""Calibration driver: matsim.calibration (matsim-tools) with Wroclaw inputs.
+"""Calibration driver for `method: matsim_tools`: matsim.calibration with Wroclaw inputs.
+
+The default method is the step rule, see `chains`.
 
 Same shape as matsim-berlin v7.1.1 src/main/python/calibrate.py: create_calibration with
 an ASCCalibrator, chained runs and a linear learning-rate schedule. Everything Berlin-specific
@@ -60,9 +62,9 @@ def _paths(s: Settings) -> dict[str, Path]:
     c = s["calibration"]
     tdir = s.path(s["targets"]["dir"]) / "targets"
     return {
-        "workdir": s.path(c["workdir"]),
+        "workdir": s.path(c["matsim_tools"]["workdir"]),
         "jar": s.path(c["jar"]),
-        "config": s.path(c["config"]),
+        "config": s.path(c["matsim_tools"]["config"]),
         "base_params": s.path(c["base_params"]),
         "target": tdir / "mode_share.csv",
         "targets_manifest": tdir / "manifest.json",
@@ -79,33 +81,34 @@ def run(s: Settings, n_trials: int | None = None) -> "object":
     )
 
     c = s["calibration"]
+    m = c["matsim_tools"]
     p = _paths(s)
     modes = list(s["modes"])
     target = target_dict(p["target"], s["population"]["name"], modes)
     tp, tt = transforms.from_settings(s, residents_only=True)
     chain = {"default": utils.default_chain_scheduler, "true": True, "false": False}[
-        str(c["chain_runs"]).lower()
+        str(m["chain_runs"]).lower()
     ]
     java = manifest.detect_java_version()
 
     with _cwd(p["workdir"]):
         study, objective = create_calibration(
-            c["study_name"],
+            m["study_name"],
             ASCCalibrator(
                 modes,
-                dict(c["initial"]),
+                dict(m["initial"]),
                 target,
                 fixed_mode=s["fixed_mode"],
-                lr=utils.linear_scheduler(**c["lr"]),
+                lr=utils.linear_scheduler(**m["lr"]),
             ),
             str(p["jar"]),
             str(p["config"]),
-            args=run_args(c["iterations"], c.get("args", "")),
+            args=run_args(m["iterations"], c.get("args", "")),
             jvm_args=c.get("jvm_args", ""),
             transform_persons=tp,
             transform_trips=tt,
             chain_runs=chain,
-            termination=TerminationCondition(abs_error=c["tolerance_abs"]),
+            termination=TerminationCondition(abs_error=m["tolerance_abs"]),
             base_params=str(p["base_params"]),
             debug=False,
         )
@@ -114,7 +117,7 @@ def run(s: Settings, n_trials: int | None = None) -> "object":
             run_dir = Path("runs") / f"{trial.number:03d}"
             if not list(run_dir.glob("*output_config.xml")):
                 return
-            m = manifest.trial_manifest(
+            record = manifest.trial_manifest(
                 run_dir,
                 Path("params") / f"run{trial.number}.yaml",
                 p["config"],
@@ -123,7 +126,7 @@ def run(s: Settings, n_trials: int | None = None) -> "object":
                 s.repo_root,
                 java_version=java,
             )
-            m["trial"] = {
+            record["trial"] = {
                 "number": trial.number,
                 "state": str(trial.state),
                 "asc": {k.split("-", 1)[1]: v for k, v in trial.params.items()},
@@ -133,14 +136,14 @@ def run(s: Settings, n_trials: int | None = None) -> "object":
                 },
             }
             (run_dir / "manifest.json").write_text(
-                json.dumps(m, indent=2, ensure_ascii=False)
+                json.dumps(record, indent=2, ensure_ascii=False)
             )
             scorer.score(run_dir, s, p["target"], residents_only=True)
-            if converged(trial, modes, c["tolerance_abs"]):
+            if converged(trial, modes, m["tolerance_abs"]):
                 print(
-                    f"trial {trial.number}: all modes within {c['tolerance_abs']} of target, stopping"
+                    f"trial {trial.number}: all modes within {m['tolerance_abs']} of target, stopping"
                 )
                 study.stop()
 
-        study.optimize(objective, n_trials or c["trials"], callbacks=[after_trial])
+        study.optimize(objective, n_trials or m["trials"], callbacks=[after_trial])
     return study

@@ -21,29 +21,52 @@ podróżami. Wynik trafia do `data/derived/kbr24/targets_v1/`.
 
 ```bash
 uv sync
-uv run pytest                               # testy nie potrzebują danych
+uv run pytest                               # testy nie potrzebują danych ani Javy
 uv run wroclaw-calib targets                # zbuduj cele
+uv run wroclaw-calib calibrate              # kalibracja ASC od początku do końca; wymaga zbudowanego jara
+uv run wroclaw-calib study                  # tabela trialów bieżącej sesji
 uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd względem celów
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
-uv run wroclaw-calib calibrate --trials 2   # pętla ASC (matsim-tools); wymaga zbudowanego jara
-uv run wroclaw-calib study                  # tabela trialów
 uv run wroclaw-calib report <katalog>...    # dashboardy SimWrapper; podgląd: simwrapper here
 ```
 
 Ustawienia są w `configs/calibration.yaml`, parametry scoringu podawane do jara w `configs/base_params.yaml`.
-`iterations: 3` i `trials: 2` to tylko sprawdzenie, że pętla działa, a nie kalibracja.
+Inny plik ustawień: `wroclaw-calib --config <plik.yaml> calibrate`. Ścieżki w poleceniach `score`
+i `report` są względem bieżącego katalogu, a w YAML względem katalogu repozytorium.
 
-## Dwie reguły aktualizacji ASC
+## Jak działa `calibrate`
 
-- `calibrate` używa `ASCCalibrator` z matsim-tools (osobna poprawka dla każdego środka).
-- `wroclaw_calib.asc_rule.StepRule` steruje rowerem i jazdą jako pasażer łącznie (różnica i średnia
-  stałych), bo przy obecnych parametrach są niemal idealnymi substytutami. To sama reguła, bez
-  uruchamiania symulacji. Nie jest jeszcze podpięta pod `calibrate`.
+Łańcuch to jeden punkt startowy i jeden seed. Każdy trial to pełny run (100 iteracji) od planów wejściowych,
+a `asc_rule.StepRule` wyznacza z jego udziałów stałe na następny trial. Reguła steruje rowerem i jazdą jako
+pasażer łącznie (różnica i średnia stałych), bo przy obecnych parametrach są niemal idealnymi substytutami.
+Gdy jeden z tych dwóch środków prawie znika (poniżej 10% celu) i ma niższą stałą, dostaje od razu stałą
+drugiego: jego udział wynika wtedy tylko z losowych zmian środka i nie reaguje na małe kroki.
 
-```python
-rule = StepRule()                                  # jedna na łańcuch trialów, stały seed
-res = rule.step(constants, trip_counts, target)    # res.constants: stałe na kolejny run
-```
+Trial w tolerancji (każdy środek w granicach min(1 pp, 10% celu)) jest sprawdzany runami z innymi seedami
+(`validation_seeds`). Łańcuch przechodzi, gdy wszystkie są w tolerancji, a jeśli nie, liczy dalej z połączonych
+liczb podróży. Po `max_trials` trialach się poddaje.
+
+W `calibration.workdir` powstają:
+
+| Plik | Co zawiera |
+|---|---|
+| `session.json` | wejścia sesji: cele, starty, seedy, tolerancja oraz hashe configu, planów, jara i reguły |
+| `results.jsonl` | każdy zakończony run: stałe, seed, liczby podróży |
+| `trajectory.csv`, `chains.json` | tabela trialów i stan łańcuchów |
+| `constants_<łańcuch>.yaml` | stałe łańcucha, który przeszedł; do podania przez `--yaml` |
+| `runs/<run>/manifest.json` | wejścia i polecenie jednego runu, hash kodu pakietu |
+
+Przerwaną sesję wznawia to samo polecenie: ukończone runy nie są powtarzane. Jeśli zmieniło się cokolwiek, co
+wpływa na wynik, sesja odmówi wznowienia i trzeba podać nowy `workdir`.
+
+Run przechodzi walidację także dzięki szczęśliwemu seedowi, dlatego stałe trzeba ocenić osobno, na seedach,
+których kalibracja nie używała. `calibrate` sprawdza tylko udziały środków transportu.
+
+Stałe skalibrowane na próbie 1% przy `flowCapacityFactor` 0.01 nie przenoszą się na 10%: w małej próbie auta jadą
+wolniej. Domyślne ustawienie to nadal 0.01.
+
+Starsza metoda, `ASCCalibrator` z matsim-tools (osobna poprawka dla każdego środka), jest dostępna przez
+`calibration.method: matsim_tools`.
 
 ## Pochodzenie
 
