@@ -1,4 +1,5 @@
-"""Command line: wroclaw-calib targets | score | baseline | report | calibrate | evaluate | study."""
+"""Command line: wroclaw-calib targets | score | baseline | report | calibrate | evaluate |
+validate | study."""
 
 from __future__ import annotations
 
@@ -73,6 +74,12 @@ def main(argv=None):
     e.add_argument(
         "params", nargs="+", help="label=params.yaml (with a constant per mode)"
     )
+    v = sub.add_parser(
+        "validate",
+        help="distance, duration and distance bands per mode against KBR, for runs with the same constants",
+    )
+    v.add_argument("--out", help="folder for the tables (default: only print)")
+    v.add_argument("runs", nargs="+", help="run directories; their trips are pooled")
     sub.add_parser("study", help="print the trials of calibration.workdir as a table")
     a = ap.parse_args(argv)
     s = settings.load(a.config)
@@ -146,6 +153,11 @@ def main(argv=None):
             s, sets, a.seeds, s.path(a.workdir), a.iterations, a.args, a.parallel
         )
         print(table.to_string(index=False))
+    elif a.cmd == "validate":
+        from .validity import validate
+
+        for name, table in validate(a.runs, s, a.out).items():
+            print(f"\n{name}\n{table.to_string(index=False)}")
     elif a.cmd == "study":
         trajectory = s.path(s["calibration"]["workdir"]) / "trajectory.csv"
         if s["calibration"]["method"] == "step_rule":
