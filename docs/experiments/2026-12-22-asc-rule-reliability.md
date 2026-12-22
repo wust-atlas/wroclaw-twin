@@ -117,6 +117,18 @@ Test: 1% runs with the constants of the B chain with the lowest car constant, se
 - **G1, supported if** car speed (km travelled / time) rises with the factor, and at one of the factors both the speed
   is within 10% of the 10% run and every mode share is within the tolerance of A of the 10% run.
 
+## H. Does a corrected capacity factor make 1% constants transfer?
+
+Added at 06:45, after G: at 0.01 cars at 1% are slower than at 10%, at 0.02 already faster. Linear interpolation of the
+speed gives a flow factor of 0.016 (storage 0.045). That value was read off one set of constants and seeds 3001 and
+3002, so it is tested on others:
+
+- **H1:** at 0.016, with the constants of the *other* B chain and seeds 3003 and 3004, car speed is within 10% and every
+  mode within tolerance of the 10% run of those constants.
+- **H2:** two chains (seeds 1201 and 1202, validation 2201 and 2202) calibrate at 0.016, starting from the constants
+  used in G. The first to pass is run at 10% (seed 3001): every mode is within tolerance of the target. This is what
+  B1 asked, with the corrected factor. If time runs out before the 10% run is over, H2 is reported as not tested.
+
 ## Results
 
 To be added.
