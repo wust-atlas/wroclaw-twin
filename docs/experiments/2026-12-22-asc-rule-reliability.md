@@ -61,6 +61,26 @@ chain, seed 3001.
 - **D1, supported if** the car share at the calibrated constant is at least 90% of the share at 8, and the slope
   of ln(car/walk) per unit of constant around the calibrated value is less than a third of the slope below 0.75.
 
+## E. Does taste variation fix the bike/ride swap and the distances?
+
+Added at 02:45, before any result of A-D was read; the reason is in the outputs of 2026-12-14. There, trips are sorted by
+distance almost without overlap: short ones walk, a narrow band around 1-2 km goes to bike and ride, the rest to pt and
+car. In KBR every mode is spread over all distances. With the same constants for everyone, choice depends on trip
+length alone. This would explain both the bike/ride swap and wrong distances.
+
+Test: each resident gets a personal deviation N(0, sigma) from the constant of car, pt, bike and ride, drawn once
+(`tasteVariation` module, off by default). Sigma 1 and 2 utils, each with starts `run_config` and `zero` and chain
+seeds 1001 and 1002: 8 chains, up to 20 trials, same tolerance and validation as in A. The cap on the step of u and v
+is 1 instead of 0.05 and 0.3, because those small caps were made for the steep response without taste variation.
+Then the A3 evaluation (seeds 3001-3004) and the comparison of C, against the passed chains of A.
+
+- **E1, easier to calibrate:** the median number of trials to a pass is at least a third lower than in A.
+- **E2, better distances:** the share of trips in the wrong distance band (half the sum of absolute differences
+  between the band profiles of model and KBR) falls by at least 0.10 for bike and for ride, and rises by no more than
+  0.05 for any other mode.
+
+Sigma is not fitted here. Two values only show whether the direction is right.
+
 ## Results
 
 To be added.
