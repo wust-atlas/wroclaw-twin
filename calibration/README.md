@@ -79,3 +79,8 @@ Starsza metoda, `ASCCalibrator` z matsim-tools (osobna poprawka dla każdego śr
 Układ sterownika i filtrów wzorowany na `src/main/python/calibrate.py` z matsim-berlin (GPL v2), bez
 kopiowania kodu. Liczby przejęte z Berlina (parametry scoringu, startowe ASC, harmonogram `lr`) są
 oznaczone w plikach YAML.
+
+## Eksperymenty
+
+Niezawodność reguły kroku, przenoszenie stałych z 1% na 10% i porównanie z KBR poza udziałami:
+[`docs/experiments/2026-12-22-asc-rule-reliability.md`](../docs/experiments/2026-12-22-asc-rule-reliability.md).
