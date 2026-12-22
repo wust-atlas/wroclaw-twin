@@ -1,6 +1,7 @@
 # ASC calibration: reliability of the step rule, transfer to 10%, and checks beyond mode shares (2026-12-22)
 
-Status: **protocol**. The sections up to "Results" were written and committed before the runs.
+Status: **finished**. Each protocol section was written and committed before the runs it describes; sections E to H were
+added during the session, with the reason stated in each.
 
 Mode-share targets, simulated shares and calibrated constants are not in this file: they are derived from the
 KBR microdata, which may not be published.
@@ -131,4 +132,73 @@ speed gives a flow factor of 0.016 (storage 0.045). That value was read off one 
 
 ## Results
 
-To be added.
+| | Criterion | Result | Met |
+|---|---|---|---|
+| A1 | 10 of 12 chains pass | 6 of 12 (95% interval 25-75%) | **no** |
+| A2 | median trials at most 12 | 20.5 | **no** |
+| A3 | mean of 4 fresh seeds within tolerance, 90% of passed chains | 6 of 6; 21 of 24 single runs | yes |
+| B1 | 10% within tolerance of the target | car too high and pt too low by 2.2-2.6 pp, both sets of constants | **no** |
+| B2 | 10% within tolerance of 1% | same direction, 2.2-3.0 pp | **no** |
+| C1 | mean distance and duration within 0.8-1.25 of KBR | no mode meets both; every mode is too fast | **no** |
+| D1 | share at the calibrated constant at least 90% of the share at 8, and slope below a third | 86%; slope ratio 0.32 | **no** |
+| E1 | trials down by a third against A | median 9.5 (sigma 1), 13 (sigma 2), against 20.5 | yes |
+| E2 | misplaced share down by 0.10 for bike and ride, up at most 0.05 elsewhere | met at sigma 1; at sigma 2 bike and ride also improve enough, but pt gets worse by 0.07 | sigma 1 only |
+| F1 | 9 of 10 chains pass | 10 of 10 (95% interval 72-100%) | yes |
+| F2 | median trials at most 12 | 10 (8 to 13) | yes |
+| F3 | as A3 | 10 of 10; 36 of 40 single runs | yes |
+| G1 | one factor matches both speed and shares of the 10% run | none of the three does | **no** |
+| H1 | factor 0.016 matches the 10% run, other constants and seeds | speed ratio 1.01; walk 1.08 and car 1.07 pp off, limit 1.00 | **no** |
+| H2 | constants calibrated at 0.016 hold at 10% | every mode within tolerance, largest error 0.7 pp | yes (one run) |
+
+### A and F: convergence
+
+The old rule passed from both new starts (6 of 6 chains) and from neither of the starts it was tuned on (0 of 6). There
+`ride` begins so low that its share is only the floor left by random mode changes. The share does not respond, and at
+0.05 per trial the gap between the two constants takes far more than 20 trials to close. On 2026-12-14 the rule was changed
+while these chains ran, which is probably why it did not show. With the parity jump all 10 chains of F pass, including the four
+from those two starts. All five starts of F have bike or ride far too low, the case the jump was made for, and
+two seeds each; the new rule was not run from `zero` or `car_heavy`. On the recorded trials of those chains it takes the
+same steps as the old rule.
+
+A pass is worth what it claims: the means over fresh seeds were within tolerance for all 16 passed chains of A and F. A
+single run is not: 7 of 64 were outside, so a constant should not be judged on one run.
+
+### B, G and H: transfer to 10%
+
+Constants from 1% do not hold at 10%. With the same constants and seed, cars at 1% are 28% slower. Raising the flow
+capacity factor of the 1% runs moves speed and shares towards the 10% run and past it: the speed ratio is 0.72 at 0.01,
+1.16 at 0.02, 1.48 at 0.04, 1.61 at 1, and the car share goes from 3 pp too low to 1.2-1.4 pp too high. So the main cause is
+delay that comes from the sample size. At 0.016 the speed matches (1.01), but walk and car miss the tolerance by less
+than 0.1 pp: the car share, 2.2 pp too low at 0.01 with these constants, is now 1.1 pp too high. Average speed alone
+therefore does not fix the factor.
+
+Calibrating at 0.016 does help: both chains passed (8 and 13 trials), and the first one, run at 10%, is within tolerance on
+every mode, where constants from 0.01 were 2.2-2.6 pp off. This is one chain and one seed at 10%, and H1 failed narrowly, so
+0.016 is a candidate and not yet the setting: `config_1pct_calib.xml` still has 0.01.
+
+### C: distances and durations
+
+Mode shares can be right while trips are not. Walk, bike and ride trips are too short, pt trips too long, and all modes
+too fast. For the teleported modes the reason is in the config: `ride` moves at 30 km/h and `pt` at 18 km/h with no
+access, waiting or parking time. No constant can correct this. KBR distances are between zone centroids and its
+durations are rounded by respondents, so the comparison is rough, but the differences are far larger than that.
+
+### D: the car constant
+
+D1 is not supported as written: the car share is not close enough to a ceiling and keeps creeping up to a constant
+of 8. What does hold is that the response is weak: ln(car/walk) rises by about 0.09 per unit around the calibrated value
+and by 0.27 below 0.75. A tolerance of 1 pp on car then covers about 0.3 units to each side. Chains stop at the edge
+from which they come, and that is the spread of 0.60 seen in A (0.26 in F, where all chains come from below).
+
+### E: taste variation
+
+All 8 chains pass, and their constants hold on fresh seeds (8 of 8 chains, 27 of 32 single runs). Taste variation breaks up
+the sorting of trips by distance: at sigma 1 the bike and ride profiles come much closer to KBR, at sigma 2 pt drifts away
+from it. Two caveats. The gain in trials is measured against A, where half of the chains never passed; against F the
+median (10) is about the same, so the parity jump alone gives the same speed. And durations still fail C1 for every mode
+at sigma 1, because the speeds are too high. Sigma was not fitted: these two values say that the direction is right, not
+which value to use.
+
+### Runs
+
+620 runs of 100 iterations at 1% and 3 at 10%, no failed run. Outputs are in `runs/asc-e2e-2026-12-22/`, not in git.
