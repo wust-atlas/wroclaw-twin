@@ -39,6 +39,11 @@ java -Xmx6g -jar target/wroclaw-matsim.jar run --config config/config_1pct_run.x
   --config:controller.lastIteration=10
 ```
 
+Przy próbce 1% najszybciej jest na jednym wątku: `--config:qsim.numberOfThreads=1`. Domyślnie MATSim w każdej
+sekundzie symulacji przekazuje sieć i zdarzenia wątkom pomocniczym, co trwa dłużej niż sama praca.
+`WroclawScenario` to przy jednym wątku pomija. Wynik jest taki sam jak w silniku domyślnym na jednym wątku. Kilka
+runów jednocześnie, każdy na jednym wątku, wykorzystuje procesor lepiej niż jeden run na wielu.
+
 ## 4. Sprawdzenie wyniku
 
 ```bash

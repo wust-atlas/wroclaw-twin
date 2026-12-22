@@ -12,6 +12,14 @@ import java.util.List;
 import org.matsim.application.MATSimApplication;
 import org.matsim.core.config.Config;
 import org.matsim.core.config.groups.ScoringConfigGroup.ActivityParams;
+import org.matsim.core.controler.AbstractModule;
+import org.matsim.core.controler.Controler;
+import org.matsim.core.events.EventsManagerImpl;
+import org.matsim.core.mobsim.qsim.AbstractQSimModule;
+import org.matsim.core.mobsim.qsim.qnetsimengine.QNetsimEngineI;
+import org.matsim.core.mobsim.qsim.qnetsimengine.SequentialQNetsimEngine;
+
+import com.google.inject.Singleton;
 
 import picocli.CommandLine;
 
@@ -51,5 +59,32 @@ public class WroclawScenario extends MATSimApplication {
 			}
 		}
 		return config;
+	}
+
+	/**
+	 * With {@code qsim.numberOfThreads} 1 everything in the mobsim runs in one thread. By default MATSim still hands
+	 * the network and the events over to helper threads in every simulated second, which at 1% takes most of the run
+	 * time. The results are the same.
+	 */
+	@Override
+	protected void prepareControler(Controler controler) {
+		Config config = controler.getConfig();
+		if (config.qsim().getNumberOfThreads() != 1) {
+			return;
+		}
+		controler.addOverridingQSimModule(new AbstractQSimModule() {
+			@Override
+			protected void configureQSim() {
+				bind(QNetsimEngineI.class).to(SequentialQNetsimEngine.class).in(Singleton.class);
+			}
+		});
+		if (config.eventsManager().getNumberOfThreads() == null) {
+			controler.addOverridingModule(new AbstractModule() {
+				@Override
+				public void install() {
+					bindEventsManager().to(EventsManagerImpl.class).in(Singleton.class);
+				}
+			});
+		}
 	}
 }
