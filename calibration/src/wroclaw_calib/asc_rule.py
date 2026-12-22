@@ -17,6 +17,11 @@ Per coordinate: step = rate * (target response - simulated response), where
 - the step is limited by a cap that adapts the same way;
 - once recent trials lie on both sides of the target, the next value stays between them.
 
+Exception, the parity jump: if bike or ride has almost no trips (below MISSING of its target share) and
+the lower constant of the two, it gets the constant of the other in one step. A mode that nobody chooses
+keeps a floor of trips from random mode changes, so its share does not respond to the constant, and the
+small steps in u would take dozens of trials to get out of that region.
+
 One `StepRule` per chain of trials. The chain should keep one random seed, so that the map from
 constants to shares is the same from trial to trial. Passing a tolerance check should be confirmed
 with fresh seeds. Running the simulations is the caller's job.
@@ -38,6 +43,7 @@ CAP = {"car": 1.0, "pt": 1.0, "u": 0.05, "v": 0.3}
 CAP_MIN = {"car": 0.05, "pt": 0.05, "u": 0.02, "v": 0.05}
 CAP_GROW = 1.2
 BRACKET_WINDOW = 3
+MISSING = 0.1  # of the target share; below it bike or ride counts as missing
 
 
 def within_tolerance(
@@ -90,28 +96,38 @@ class Step:
     constants: dict[str, float]  # constants to run next
     gap: dict[str, float]  # per coordinate: target response - simulated response
     step: dict[str, float]  # per coordinate: change applied
-    limited: dict[str, str | None]  # per coordinate: "cap", "bracket" or None
+    limited: dict[str, str | None]  # per coordinate: "cap", "bracket", "parity" or None
 
 
 class StepRule:
-    """Rates, caps and history of one chain of trials."""
+    """Rates, caps and history of one chain of trials.
 
-    def __init__(self):
+    `cap`: largest step per coordinate, where it should differ from `CAP`. The small default for u fits
+    a model without taste variation, where ln(bike / ride) rises by about 20 per unit of u.
+    """
+
+    def __init__(self, cap: dict[str, float] | None = None):
+        unknown = set(cap or {}) - set(COORDS)
+        if unknown:
+            raise ValueError(
+                f"unknown coordinates {sorted(unknown)}, expected {COORDS}"
+            )
         self.lr = dict.fromkeys(COORDS, LR0)
-        self.cap = dict(CAP)
-        self._prev = None  # (coords, responses, gap) of the previous trial
-        self._history = []  # [(coords, gap)] of all trials
+        self.cap_max = {**CAP, **(cap or {})}
+        self.cap = dict(self.cap_max)
+        self._history = []  # [(coords, responses, gap)] of all trials
+        self._since = dict.fromkeys(COORDS, 0)  # first trial that still counts
 
     def step(self, constants: dict, counts: dict, target: dict) -> Step:
         """`counts`: trips per mode simulated with `constants`. `target`: share per mode."""
         k = _coords(constants)
-        y = _responses(_smoothed_shares(counts))
+        shares = _smoothed_shares(counts)
+        y = _responses(shares)
         gap = {i: t - y[i] for i, t in _responses(target).items()}
-        if self._prev:
-            for i in COORDS:
-                self._adapt(i, k, y, gap)
-        self._prev = (k, y, gap)
-        self._history.append((k, gap))
+        self._history.append((k, y, gap))
+        for i in COORDS:
+            if len(self._history) - self._since[i] > 1:
+                self._adapt(i)
 
         step, limited, nk = {}, {}, {}
         for i in COORDS:
@@ -125,20 +141,40 @@ class StepRule:
                     step[i] = min(high, max(low, guess)) - k[i]
                     limited[i] = "bracket"
             nk[i] = k[i] + step[i]
+
+        parity = self._parity(constants, shares, target)
+        if parity is not None:
+            for i, value in (("u", 0.0), ("v", parity)):
+                nk[i], step[i], limited[i] = value, value - k[i], "parity"
+                # the trials before the jump say nothing about slopes and brackets after it
+                self.lr[i], self.cap[i] = LR0, self.cap_max[i]
+                self._since[i] = len(self._history)
         return Step(_constants(nk), gap, step, limited)
 
-    def _adapt(self, i: str, k: dict, y: dict, gap: dict) -> None:
-        prev_k, prev_y, prev_gap = self._prev
+    @staticmethod
+    def _parity(constants: dict, shares: dict, target: dict) -> float | None:
+        """The common constant for bike and ride, if one of them is missing and has the lower constant."""
+        for low, other in (("bike", "ride"), ("ride", "bike")):
+            if (
+                shares[low] < MISSING * target[low]
+                and shares[other] >= MISSING * target[other]
+                and constants[low] < constants[other]
+            ):
+                return constants[other]
+        return None
+
+    def _adapt(self, i: str) -> None:
+        (prev_k, prev_y, prev_gap), (k, y, gap) = self._history[-2:]
         signal = abs(gap[i]) > GAP_NOISE and abs(prev_gap[i]) > GAP_NOISE
         overshoot = gap[i] * prev_gap[i] < 0
         if signal:
             self.cap[i] = (
                 max(CAP_MIN[i], self.cap[i] / 2)
                 if overshoot
-                else min(CAP[i], self.cap[i] * CAP_GROW)
+                else min(self.cap_max[i], self.cap[i] * CAP_GROW)
             )
         moved = k[i] - prev_k[i]
-        if abs(moved) >= min(SECANT_MIN_DC, CAP[i] / 2):
+        if abs(moved) >= min(SECANT_MIN_DC, self.cap_max[i] / 2):
             slope = (y[i] - prev_y[i]) / moved
             self.lr[i] = (
                 LR_MAX
@@ -154,9 +190,9 @@ class StepRule:
 
     def _bracket(self, i: str) -> tuple[float, float, float] | None:
         """(inner low, inner high, interpolated value) if recent trials straddle the target."""
-        window = self._history[-BRACKET_WINDOW:]
-        below = [(c[i], g[i]) for c, g in window if g[i] > GAP_NOISE]
-        above = [(c[i], g[i]) for c, g in window if g[i] < -GAP_NOISE]
+        window = self._history[self._since[i] :][-BRACKET_WINDOW:]
+        below = [(c[i], g[i]) for c, _, g in window if g[i] > GAP_NOISE]
+        above = [(c[i], g[i]) for c, _, g in window if g[i] < -GAP_NOISE]
         if not below or not above:
             return None
         (x_lo, g_lo), (x_hi, g_hi) = max(below), min(above)

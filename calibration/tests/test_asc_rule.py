@@ -55,6 +55,17 @@ def test_step_is_capped():
     assert res.limited["car"] == "cap"
 
 
+def test_cap_can_be_set_per_coordinate():
+    far = counts(shifted(bike=0.02, ride=0.13))
+    default = StepRule().step(START, far, TARGET)
+    wide = StepRule(cap={"u": 1.0}).step(START, far, TARGET)
+    assert default.step["u"] == pytest.approx(0.05)
+    assert wide.step["u"] == pytest.approx(1.0)
+    assert wide.step["car"] == default.step["car"]
+    with pytest.raises(ValueError, match="bike"):
+        StepRule(cap={"bike": 1.0})
+
+
 def test_overshoot_halves_rate_and_cap():
     rule = StepRule()
     first = rule.step(START, counts(shifted(car=0.25)), TARGET)
@@ -124,3 +135,60 @@ def test_converges_on_a_logit_model():
             break
         c = rule.step(c, counts(s, 20_000), TARGET).constants
     assert asc_rule.within_tolerance(simulate(c), TARGET)
+
+
+def simulate_with_twins(c, floor=0.002):
+    """Toy model with the two features that make bike and ride hard: they are near-perfect substitutes
+    (a nest with slope 20), and a mode that nobody wants still gets `floor` of the trips."""
+    base = {"walk": 0.0, "car": -0.8, "pt": 0.6}
+    e = {m: math.exp(base[m] + c[m]) for m in base}
+    b, r = 20 * (c["bike"] - 0.02), 20 * c["ride"]
+    top = max(b, r)
+    log_nest = top + math.log(math.exp(b - top) + math.exp(r - top))
+    nest = math.exp(-0.5 + log_nest / 20)
+    e["bike"] = nest * math.exp(b - top) / (math.exp(b - top) + math.exp(r - top))
+    e["ride"] = nest - e["bike"]
+    total = sum(e.values())
+    return {m: floor + (1 - 5 * floor) * e[m] / total for m in MODES}
+
+
+@pytest.mark.parametrize("missing, other", [("ride", "bike"), ("bike", "ride")])
+def test_missing_twin_is_raised_to_the_constant_of_the_other(missing, other):
+    """At the floor the share does not respond, so small steps would take dozens of trials."""
+    c = dict(START, **{missing: -6.0, other: -1.0})
+    res = StepRule().step(c, counts(shifted(**{missing: 0.002, other: 0.12})), TARGET)
+    assert res.constants[missing] == pytest.approx(-1.0)
+    assert res.constants[other] == pytest.approx(-1.0)
+    assert res.limited["u"] == "parity"
+
+
+def test_no_parity_jump_when_the_missing_twin_is_not_the_lower_one():
+    c = dict(START, bike=-1.0, ride=-0.9)
+    res = StepRule().step(c, counts(shifted(ride=0.002, bike=0.12)), TARGET)
+    assert res.limited["u"] == "cap"
+    assert res.step["u"] == pytest.approx(-0.05)
+
+
+def test_history_before_a_parity_jump_is_not_used_for_bike_and_ride():
+    rule = StepRule()
+    c = dict(START, ride=-6.0)
+    c = rule.step(c, counts(shifted(ride=0.002, bike=0.12)), TARGET).constants
+    res = rule.step(c, counts(shifted(ride=0.12, bike=0.05)), TARGET)
+    assert rule.lr["u"] == asc_rule.LR0 and rule.lr["v"] == asc_rule.LR0
+    assert res.limited["u"] != "bracket" and res.limited["v"] != "bracket"
+
+
+@pytest.mark.parametrize(
+    "bike, ride", [(-1.2, -5.1), (-1.2, -6.2), (-6.0, -1.0), (0.0, 0.0), (-3.0, -3.0)]
+)
+def test_converges_with_twins_from_far_starts(bike, ride):
+    rule, c = (
+        StepRule(),
+        {"walk": 0.0, "car": 0.0, "pt": 0.0, "bike": bike, "ride": ride},
+    )
+    for trial in range(20):
+        s = simulate_with_twins(c)
+        if asc_rule.within_tolerance(s, TARGET):
+            break
+        c = rule.step(c, counts(s, 20_000), TARGET).constants
+    assert asc_rule.within_tolerance(simulate_with_twins(c), TARGET), (trial, s)
