@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,6 +37,9 @@ class WroclawScenarioTest {
 
 	@TempDir
 	Path out;
+
+	/** Threads that handled the events of the last call of {@link #events}. */
+	private final Set<Thread> threads = ConcurrentHashMap.newKeySet();
 
 	/** 60 drivers on two parallel routes with little capacity, so that they queue and replan. */
 	private Scenario scenario(String name) {
@@ -112,10 +117,14 @@ class WroclawScenarioTest {
 		if (ours) {
 			new WroclawScenario().prepareControler(controler);
 		}
+		threads.clear();
 		controler.addOverridingModule(new AbstractModule() {
 			@Override
 			public void install() {
-				addEventHandlerBinding().toInstance((BasicEventHandler) e -> events.add(e.toString()));
+				addEventHandlerBinding().toInstance((BasicEventHandler) e -> {
+					events.add(e.toString());
+					threads.add(Thread.currentThread());
+				});
 			}
 		});
 		controler.run();
@@ -127,5 +136,6 @@ class WroclawScenarioTest {
 		List<String> expected = events("default", false);
 		assertTrue(expected.size() > 1000, "too few events: " + expected.size());
 		assertEquals(expected, events("ours", true));
+		assertEquals(Set.of(Thread.currentThread()), threads, "the mobsim or the events ran in another thread");
 	}
 }
