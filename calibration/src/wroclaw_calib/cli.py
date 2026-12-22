@@ -149,10 +149,12 @@ def main(argv=None):
         from .evaluate import run as run_evaluation
 
         sets = dict(x.split("=", 1) for x in a.params)
-        table = run_evaluation(
+        table, failed = run_evaluation(
             s, sets, a.seeds, s.path(a.workdir), a.iterations, a.args, a.parallel
         )
         print(table.to_string(index=False))
+        if failed:
+            raise SystemExit(f"failed runs, not in the table: {', '.join(failed)}")
     elif a.cmd == "validate":
         from .validity import validate
 

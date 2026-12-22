@@ -6,7 +6,6 @@ calibration never used do not.
 
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 
@@ -93,8 +92,11 @@ def run(
     iterations: int | None = None,
     extra_args: str = "",
     parallel: int | None = None,
-) -> pd.DataFrame:
-    """Run every constants file with every seed (runs already in `workdir` are kept) and write evaluation.csv."""
+) -> tuple[pd.DataFrame, list[str]]:
+    """Run every constants file with every seed (runs already in `workdir` are kept) and write evaluation.csv.
+
+    Returns the table and the ids of the requested runs that failed; the table leaves those out.
+    """
     c = s["calibration"]
     sim = Simulator(s, workdir, iterations or c["iterations"], extra_args)
     target = target_dict(sim.target, s["population"]["name"], list(MODES))
@@ -146,6 +148,4 @@ def run(
         for j in jobs
         if j.run_id not in {r.job.run_id for r in session.load() if r.ok}
     ]
-    if failed:
-        print("failed runs: " + json.dumps(failed))
-    return table
+    return table, failed

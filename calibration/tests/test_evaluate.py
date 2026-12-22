@@ -4,7 +4,7 @@ import pytest
 import yaml
 from conftest import BASE, CONSTANTS, MODES
 
-from wroclaw_calib import evaluate
+from wroclaw_calib import cli, evaluate, settings
 from wroclaw_calib.simulation import Job, Result, params_with_constants
 
 
@@ -12,10 +12,26 @@ def test_evaluate_runs_every_seed_once(project, tmp_path):
     params = tmp_path / "c.yaml"
     params.write_text(yaml.safe_dump(params_with_constants(BASE, CONSTANTS)))
     w = tmp_path / "eval"
-    t = evaluate.run(project, {"a": params}, [1, 2], w)
-    assert set(t.seeds) == {2} and list(t["mode"]) == MODES
+    t, failed = evaluate.run(project, {"a": params}, [1, 2], w)
+    assert not failed and set(t.seeds) == {2} and list(t["mode"]) == MODES
     evaluate.run(project, {"a": params}, [1, 2, 3], w)
     assert len((w / "results.jsonl").read_text().splitlines()) == 3
+
+
+def test_evaluate_command_exits_non_zero_when_a_run_failed(
+    project, tmp_path, monkeypatch, capsys
+):
+    """Seed 13 fails in the stand-in for java. The table of the other runs is still printed."""
+    params = tmp_path / "c.yaml"
+    params.write_text(yaml.safe_dump(params_with_constants(BASE, CONSTANTS)))
+    monkeypatch.setattr(settings, "load", lambda _: project)
+    command = ["evaluate", "--workdir", str(tmp_path / "eval"), f"a={params}"]
+    cli.main([*command, "--seeds", "1"])
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as e:
+        cli.main([*command, "--seeds", "1", "13"])
+    assert e.value.code not in (0, None) and "a-s13" in str(e.value.code)
+    assert "error_pp" in capsys.readouterr().out
 
 
 def test_summary_gives_mean_error_and_interval():

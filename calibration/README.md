@@ -65,7 +65,8 @@ wpływa na wynik, sesja odmówi wznowienia i trzeba podać nowy `workdir`.
 
 Run przechodzi walidację także dzięki szczęśliwemu seedowi, dlatego stałe ocenia się osobno poleceniem
 `evaluate`, na seedach, których kalibracja nie używała. `calibrate` sprawdza tylko udziały środków transportu.
-Odległości i czasy porównuje `validate`.
+Odległości i czasy porównuje `validate`. Gdy któryś run się nie uda, `evaluate` kończy się kodem różnym od 0,
+a ponowne wywołanie powtarza tylko nieudane runy.
 
 Stałe skalibrowane na próbie 1% przy `flowCapacityFactor` 0.01 nie przenoszą się na 10%: w małej próbie auta jadą
 wolniej. Domyślne ustawienie to nadal 0.01.
