@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE config SYSTEM "http://www.matsim.org/files/dtd/config_v2.dtd">
-<!-- Wroclaw 1% run for calibrating the mode constants. config_1pct_run.xml with three changes (arm A2 of the
-     selector sweep of 2026-12-14): residents select plans with ChangeExpBeta instead of BestScore,
+<!-- Wroclaw 1% run for calibrating the mode constants. config_1pct_run.xml with four changes:
+     residents select plans with ChangeExpBeta instead of BestScore,
      brainExpBeta is 0.5, and the innovation share is annealed from 0.45 to 0.01 before the switch-off, so
-     that the shares do not jump there. lastIteration is 100.
+     that the shares do not jump there; and global and qsim run in one thread, as in `wroclaw-calib calibrate`.
+     Keep the threads: with another number the replanning draws other random numbers and the results differ.
+     lastIteration is 100.
      The constants below are starting values, uncalibrated for Wroclaw. `wroclaw-calib calibrate` overrides
      them with the params YAML of each run. Sources of the other scoring values: see config_1pct_run.xml. -->
 <config>
 	<module name="global">
 		<param name="randomSeed" value="20261122"/>
 		<param name="coordinateSystem" value="EPSG:2180"/>
-		<param name="numberOfThreads" value="4"/>
+		<param name="numberOfThreads" value="1"/>
 	</module>
 	<module name="network">
 		<param name="inputNetworkFile" value="../data/matsim/network.xml.gz"/>
@@ -28,7 +30,7 @@
 	</module>
 	<module name="qsim">
 		<param name="endTime" value="30:00:00"/>
-		<param name="numberOfThreads" value="4"/>
+		<param name="numberOfThreads" value="1"/>
 		<param name="mainMode" value="car"/>
 		<param name="flowCapacityFactor" value="0.01"/>
 		<param name="storageCapacityFactor" value="0.0316"/>
