@@ -56,6 +56,7 @@ W `calibration.workdir` powstają:
 | `constants_<łańcuch>.yaml` | stałe łańcucha, który przeszedł; do podania przez `--yaml` |
 | `runs/<run>/manifest.json` | wejścia i polecenie jednego runu, hash kodu pakietu |
 
+Ctrl-C, `SIGTERM` i zamknięcie terminala kończą też uruchomione symulacje (`kill -9` nie).
 Przerwaną sesję wznawia to samo polecenie: ukończone runy nie są powtarzane. Jeśli zmieniło się cokolwiek, co
 wpływa na wynik, sesja odmówi wznowienia i trzeba podać nowy `workdir`.
 

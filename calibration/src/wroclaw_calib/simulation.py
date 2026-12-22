@@ -14,6 +14,7 @@ import signal
 import subprocess
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -145,6 +146,8 @@ class Simulator:
         """Score a finished run, write its manifest, drop the per-iteration files except trips."""
         loss = scorer.score(out, self.s, self.target)
         counts = scorer.read_counts(out)
+        if not sum(counts.values()):
+            raise ValueError(f"no residents' trips in {out}")
         m = manifest.trial_manifest(
             out,
             params,
@@ -196,7 +199,7 @@ class Running:
             )
         try:
             return self.sim.collect(self.job, self.params, self.out, wall)
-        except (OSError, ValueError, KeyError) as e:
+        except (OSError, EOFError, ValueError, KeyError) as e:
             return Result(
                 self.job, "failed", wall_s=wall, note=f"{type(e).__name__}: {e}"
             )
@@ -213,21 +216,28 @@ class Running:
 
 
 @contextmanager
-def _stop_signals_raise():
-    """SIGTERM and SIGINT end the block with an exception, so that `finally` clauses run.
+def _stop_signals():
+    """Gives a function that raises SystemExit if SIGTERM, SIGINT or SIGHUP has arrived in the block.
 
-    By default SIGTERM ends Python without them, and a job started with `&` in a script ignores SIGINT.
+    The handler only takes note, so a signal cannot cut off a write, the start of a run or the clean-up.
+    By default SIGTERM and SIGHUP end Python without `finally` clauses, and a job started with `&` in a
+    script ignores SIGINT. SIGHUP stays ignored under nohup.
     """
+    received = []
 
-    def stop(signum, frame):
-        raise SystemExit(128 + signum)
+    def check():
+        if received:
+            raise SystemExit(128 + received[0])
 
     if threading.current_thread() is not threading.main_thread():
-        yield  # only the main thread may set handlers
+        yield check  # only the main thread may set handlers
         return
-    old = {s: signal.signal(s, stop) for s in (signal.SIGTERM, signal.SIGINT)}
+    sigs = [signal.SIGTERM, signal.SIGINT]
+    if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:
+        sigs.append(signal.SIGHUP)
+    old = {s: signal.signal(s, lambda n, _: received.append(n)) for s in sigs}
     try:
-        yield
+        yield check
     finally:
         for s, handler in old.items():
             signal.signal(s, handler)
@@ -246,9 +256,10 @@ def run_all(
     are skipped. Whatever ends the loop, no simulation is left behind.
     """
     running: dict[str, Running] = {}
-    with _stop_signals_raise():
+    with _stop_signals() as check_stop:
         try:
             while True:
+                check_stop()
                 for rid, r in list(running.items()):
                     res = r.poll()
                     if res is not None:
@@ -258,10 +269,12 @@ def run_all(
                     if len(running) >= parallel:
                         break
                     if job.run_id not in running:
+                        check_stop()
                         running[job.run_id] = start(job)
                 if not running:
                     return
                 time.sleep(poll_s)
         finally:
-            for r in running.values():
-                r.kill()
+            if running:  # all at once: one kill can take 40 s
+                with ThreadPoolExecutor(len(running)) as pool:
+                    list(pool.map(lambda r: r.kill(), running.values()))

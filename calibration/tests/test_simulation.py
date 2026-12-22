@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 
 import pytest
 from conftest import BASE, CONSTANTS
@@ -53,6 +54,12 @@ def test_failed_and_hanging_runs_are_reported(project, tmp_path):
     assert hanging.proc.poll() is not None
 
 
+def test_a_run_without_residents_trips_is_a_failure(project, tmp_path):
+    project["population"]["value"] = "nobody"
+    r = wait(Simulator(project, tmp_path / "w", 3).start(Job("r1", CONSTANTS, 7)))
+    assert r.status == "failed" and r.note
+
+
 def test_no_run_starts_on_a_full_disk(project, tmp_path):
     sim = Simulator(project, tmp_path, 3)
     sim.min_free_gb = 1e9
@@ -60,13 +67,15 @@ def test_no_run_starts_on_a_full_disk(project, tmp_path):
         sim.start(Job("r1", CONSTANTS, 7))
 
 
-@pytest.mark.parametrize("sig", ["SIGTERM", "SIGINT"])
-def test_a_stopped_session_leaves_no_simulation_behind(tmp_path, sig):
-    """In a process of its own that starts with SIGINT ignored, like a job started with `&` in a script."""
+@pytest.mark.parametrize(
+    "sigs", [["SIGTERM"], ["SIGINT"], ["SIGHUP"], ["SIGINT", "SIGINT", "SIGTERM"]]
+)
+def test_a_stopped_session_leaves_no_simulation_behind(tmp_path, sigs):
+    """Also when the user presses Ctrl-C again during the clean-up. In a process of its own that starts with SIGINT ignored, like a job started with `&` in a script."""
     script = tmp_path / "s.py"
     script.write_text(
         """
-import signal, subprocess
+import signal, subprocess, time
 signal.signal(signal.SIGINT, signal.SIG_IGN)
 from wroclaw_calib.simulation import Job, run_all
 
@@ -77,6 +86,7 @@ class Sleeper:
     def poll(self):
         return None
     def kill(self):
+        time.sleep(0.5)
         self.proc.kill()
         self.proc.wait()
 
@@ -85,7 +95,9 @@ run_all(lambda: [Job("a", {}, 1, "c", 0, "trial")], print, Sleeper, 1, poll_s=0.
     )
     p = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE)
     child = int(p.stdout.readline())
-    p.send_signal(getattr(signal, sig))
+    for sig in sigs:
+        p.send_signal(getattr(signal, sig))
+        time.sleep(0.15)
     try:
         assert p.wait(timeout=10) != 0
         with pytest.raises(ProcessLookupError):
