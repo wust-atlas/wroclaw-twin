@@ -1,9 +1,11 @@
-# kbr-eda
+# wroclaw-twin
 
-Eksploracja danych KBR Wrocław na potrzeby cyfrowego bliźniaka sieci drogowej w SUMO.
+Cyfrowy bliźniak ruchu we Wrocławiu. Repozytorium zawiera dwie rzeczy:
 
-To repozytorium jest fazą rozpoznania: **czym dysponujemy, co to właściwie zawiera i czego w tym nie ma.**
-Nie budujemy tu jeszcze modelu ruchu ani sterowania sygnalizacją.
+- **model MATSim** (próba 1% i kalibracja do KBR 2024): [`docs/matsim-uruchomienie.md`](docs/matsim-uruchomienie.md)
+  i [`calibration/README.md`](calibration/README.md);
+- **rozpoznanie danych** KBR na potrzeby modelu sieci drogowej w SUMO: **czym dysponujemy, co to właściwie
+  zawiera i czego w tym nie ma** (opisane niżej).
 
 ## Co jest produktem tej fazy
 
@@ -14,34 +16,20 @@ podstawą rozmowy z ZDiUM oraz rozdziału o danych w pracach dyplomowych.
 ## Start
 
 ```bash
-git clone git@github.com:ORG/kbr-eda.git
-cd kbr-eda
+git clone https://github.com/wust-terrain/wroclaw-twin.git
+cd wroclaw-twin
 
 # uv: https://docs.astral.sh/uv/
-uv sync --extra dev
-uv run pre-commit install
-
-cp .env.example .env
-# otwórz .env i wskaż katalog z danymi na wspólnym dysku
-
-uv run jupyter lab
+uvx pre-commit install
 ```
 
-Bez `uv` działa też `pip install -e ".[dev]"` w wirtualnym środowisku.
+Model MATSim wymaga Javy 21. Mavena nie trzeba instalować (`./mvnw`). Pakiet kalibracji ma własne
+środowisko w `calibration/`.
 
 ## Gdzie leżą dane
 
 **Nie w repozytorium.** Surowe dane są na wspólnym dysku, ścieżkę podajesz raz w `.env`.
 Powody: rozmiar plików oraz nieustalony status prawny części zbiorów (patrz issue o licencjach).
-
-W notebookach zawsze przez helper, nigdy ścieżką bezwzględną:
-
-```python
-from kbr import paths, profile
-
-df = pd.read_csv(paths.raw("kbr2018", "ankiety", "gospodarstwa.csv"), sep=";", encoding="cp1250")
-print(profile.to_markdown(df))   # szkielet słownika kolumn do wklejenia w docs/dane/
-```
 
 Struktura na dysku:
 
@@ -55,11 +43,11 @@ Struktura na dysku:
 
 ```
 .github/ISSUE_TEMPLATE/   szablony zadań
-docs/dane/                inwentarz danych — właściwy produkt tej fazy
-docs/decyzje/             zapisane rozstrzygnięcia, które trzeba będzie uzasadnić
-notebooks/                NN_temat_inicjaly.ipynb
-src/kbr/                  wspólne helpery (ścieżki, profilowanie kolumn)
-scripts/                  jednorazowe skrypty pomocnicze
+config/                   konfiguracja uruchomienia MATSim
+src/main/java/            punkt wejścia scenariusza MATSim
+calibration/              pakiet wroclaw-calib (cele KBR, ocena runów, kalibracja), testy
+docs/                     instrukcje, opisy danych (docs/dane/), decyzje (docs/decyzje/)
+data/                     tylko lokalnie, poza gitem (patrz data/README.md)
 ```
 
 ## Zasady, które faktycznie egzekwujemy

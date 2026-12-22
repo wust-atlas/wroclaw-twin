@@ -1,0 +1,55 @@
+# MATSim Wrocław: uruchomienie symulacji 1%
+
+Polecenia uruchamiamy z katalogu głównego repozytorium.
+
+> Wynik symulacji **nie jest wynikiem modelu**: stałe środków transportu i parametry kosztu w
+> `config/config_1pct_run.xml` są przejęte z matsim-berlin i nieskalibrowane dla Wrocławia, a transport
+> publiczny, rower, pieszo i jazda jako pasażer są teleportowane. Plany nie są ostateczne.
+
+## 1. Czego potrzebujesz
+
+- Java 21 (`java -version`). Mavena nie trzeba instalować.
+- Pliki w `data/matsim/` (poza gitem, od zespołu): `network.xml.gz`, `plans_1pct.xml.gz`,
+  `households_1pct.xml.gz`.
+
+## 2. Budowanie
+
+```bash
+./mvnw -q package
+```
+
+Przy pierwszym uruchomieniu pobiera Mavena i MATSim `2025.0-PR3653` (kilka minut). Powstaje
+`target/wroclaw-matsim.jar` i biblioteki w `target/lib/`. Jar działa tylko razem z katalogiem `lib/` obok.
+Ostrzeżenie `JAVA_HOME environment variable is not set` można zignorować.
+
+## 3. Uruchomienie
+
+```bash
+java -Xmx6g -jar target/wroclaw-matsim.jar config/config_1pct_run.xml
+```
+
+Iteracje 0–3, około pół minuty. Wyniki trafiają do `output/run-1pct-modeparams/` i przy każdym
+uruchomieniu są nadpisywane.
+
+Pełna składnia (parametry z YAML, własny katalog wyników, nadpisanie ustawień):
+
+```bash
+java -Xmx6g -jar target/wroclaw-matsim.jar run --config config/config_1pct_run.xml \
+  --yaml calibration/configs/base_params.yaml --output output/moj-run --runId moj-run \
+  --config:controller.lastIteration=10
+```
+
+## 4. Sprawdzenie wyniku
+
+```bash
+grep "shutdown completed" output/run-1pct-modeparams/logfile.log   # zakończył się poprawnie
+column -s ';' -t output/run-1pct-modeparams/scorestats.csv          # score w kolejnych iteracjach
+column -s ';' -t output/run-1pct-modeparams/modestats.csv           # udziały środków transportu
+grep ERROR output/run-1pct-modeparams/logfileWarningsErrors.log
+```
+
+## 5. Parametry aktywności
+
+Plany nazywają aktywności `typ_sekundy` (np. `work_28800`). Wpisy `activityParams` dla nich (8 typów,
+co 10 minut do 24 h) generuje `WroclawScenario.prepareConfig`, dlatego nie ma ich w XML. Nowy typ
+aktywności w planach trzeba dopisać do listy w tej klasie.
