@@ -63,7 +63,7 @@ chain, seed 3001.
 
 ## E. Does taste variation fix the bike/ride swap and the distances?
 
-Added at 02:45, before any result of A-D was read; the reason is in the outputs of 2026-12-14. There, trips are sorted by
+Added at 02:40, before any result of A-D was read; the reason is in the outputs of 2026-12-14. There, trips are sorted by
 distance almost without overlap: short ones walk, a narrow band around 1-2 km goes to bike and ride, the rest to pt and
 car. In KBR every mode is spread over all distances. With the same constants for everyone, choice depends on trip
 length alone. This would explain both the bike/ride swap and wrong distances.
