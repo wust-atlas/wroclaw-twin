@@ -81,6 +81,29 @@ Then the A3 evaluation (seeds 3001-3004) and the comparison of C, against the pa
 
 Sigma is not fitted here. Two values only show whether the direction is right.
 
+## F. The revised rule from new starts and seeds
+
+Added at 04:19, after seeing part of A: all chains from `run_config` and `berlin_initial` were stuck. Those starts put
+`ride` so low that nobody chooses it; its share then sits at a floor made by random mode changes and does not respond to
+the constant, while the rule moves c_bike - c_ride by at most 0.05 per trial. A keeps its verdict for the old rule.
+
+Change (`asc_rule.py`, "parity jump"): if bike or ride has less than 10% of its target share and the lower constant of
+the two, it gets the constant of the other in one step. Nothing else in the rule changed. The change was designed on
+the A chains and a toy model, so it is judged on seeds that neither saw, and mostly on starts that neither saw:
+
+| | |
+|---|---|
+| Starts | `run_config`, `berlin_initial` (known to fail with the old rule); new: `bike_missing` (car 0, pt -1, bike -6, ride -1), `random_1`, `random_2` (drawn once with `numpy.random.default_rng(20261222)`, uniform, in the order car [-3, 3], pt [-3, 1], bike [-6, 0], ride [-6, 0]) |
+| Chain seeds | 1101, 1102: 10 chains |
+| Validation seeds | 2101, 2102 |
+| Everything else | as in A |
+
+- **F1:** at least 9 of the 10 chains pass.
+- **F2:** the median number of trials to a pass is at most 12, chains that never pass counted as above 20.
+- **F3:** as A3, with seeds 3101-3104.
+
+The runs of E use the old rule with the wider caps, as written above.
+
 ## Results
 
 To be added.
