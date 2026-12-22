@@ -44,6 +44,9 @@ sekundzie symulacji przekazuje sieć i zdarzenia wątkom pomocniczym, co trwa d�
 `WroclawScenario` to przy jednym wątku pomija. Wynik jest taki sam jak w silniku domyślnym na jednym wątku. Kilka
 runów jednocześnie, każdy na jednym wątku, wykorzystuje procesor lepiej niż jeden run na wielu.
 
+Zróżnicowanie preferencji: `--config:tasteVariation.sigma=1.0` daje każdemu mieszkańcowi własne odchylenie
+N(0, sigma) od stałych środków transportu. Domyślnie wyłączone (`sigma` 0).
+
 ## 4. Sprawdzenie wyniku
 
 ```bash

@@ -1,6 +1,8 @@
 package pl.wroclaw.twin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -42,8 +44,8 @@ class WroclawScenarioTest {
 	private final Set<Thread> threads = ConcurrentHashMap.newKeySet();
 
 	/** 60 drivers on two parallel routes with little capacity, so that they queue and replan. */
-	private Scenario scenario(String name) {
-		Config config = ConfigUtils.createConfig();
+	private Scenario scenario(String name, double sigma) {
+		Config config = ConfigUtils.createConfig(new TasteVariationConfigGroup());
 		config.controller().setOutputDirectory(out.resolve(name).toString());
 		config.controller().setOverwriteFileSetting(OverwriteFileSetting.deleteDirectoryIfExists);
 		config.controller().setLastIteration(4);
@@ -59,6 +61,8 @@ class WroclawScenarioTest {
 		config.replanning().addStrategySettings(strategy("ChangeExpBeta", 0.4));
 		config.subtourModeChoice().setModes(new String[]{"car", "walk", "bike", "pt"});
 		config.subtourModeChoice().setChainBasedModes(new String[]{"car"});
+		ConfigUtils.addOrGetModule(config, TasteVariationConfigGroup.class).sigma = sigma;
+		ConfigUtils.addOrGetModule(config, TasteVariationConfigGroup.class).modes = "car,bike,pt";
 
 		Scenario scenario = ScenarioUtils.createScenario(config);
 		Network network = scenario.getNetwork();
@@ -111,9 +115,9 @@ class WroclawScenarioTest {
 	}
 
 	/** Every event of every iteration, as text. {@code ours}: with the modules of WroclawScenario. */
-	private List<String> events(String name, boolean ours) {
+	private List<String> events(String name, double sigma, boolean ours) {
 		List<String> events = new ArrayList<>();
-		Controler controler = new Controler(scenario(name));
+		Controler controler = new Controler(scenario(name, sigma));
 		if (ours) {
 			new WroclawScenario().prepareControler(controler);
 		}
@@ -133,9 +137,60 @@ class WroclawScenarioTest {
 
 	@Test
 	void oneThreadModeGivesTheSameEventsAsTheDefaultEngine() {
-		List<String> expected = events("default", false);
+		List<String> expected = events("default", 0, false);
 		assertTrue(expected.size() > 1000, "too few events: " + expected.size());
-		assertEquals(expected, events("ours", true));
+		assertEquals(expected, events("ours", 0, true));
 		assertEquals(Set.of(Thread.currentThread()), threads, "the mobsim or the events ran in another thread");
+	}
+
+	@Test
+	void tasteVariationChangesTheChoices() {
+		assertNotEquals(events("same", 0, true), events("varied", 3, true));
+	}
+
+	@Test
+	void residentsGetTheConfigConstantPlusTheirDeviationAndOthersTheConfigConstant() {
+		Scenario scenario = scenario("constants", 2);
+		Config config = scenario.getConfig();
+		config.scoring().getModes().get("bike").setConstant(-1.5);
+		TasteVariationConfigGroup taste = ConfigUtils.addOrGetModule(config, TasteVariationConfigGroup.class);
+		taste.modes = "car, bike";
+		var parameters = new TasteVariationScoringParameters(scenario, taste);
+
+		Person resident = scenario.getPopulation().getPersons().get(Id.createPersonId("p1"));
+		var own = parameters.getScoringParameters(resident).modeParams;
+		assertEquals(-1.5 + 2 * TasteVariationScoringParameters.deviation("p1", "bike", taste.seed),
+				own.get("bike").constant, 1e-9);
+		assertEquals(config.scoring().getModes().get("pt").getConstant(), own.get("pt").constant, 1e-9);
+
+		Person visitor = scenario.getPopulation().getFactory().createPerson(Id.createPersonId("v1"));
+		PopulationUtils.putSubpopulation(visitor, "external");
+		assertEquals(-1.5, parameters.getScoringParameters(visitor).modeParams.get("bike").constant, 1e-9);
+	}
+
+	@Test
+	void negativeSigmaIsRefused() {
+		Controler controler = new Controler(scenario("negative", -1));
+		assertThrows(IllegalArgumentException.class, () -> new WroclawScenario().prepareControler(controler));
+	}
+
+	@Test
+	void deviationIsStandardNormalAndReproducible() {
+		int n = 20_000;
+		double sum = 0, squares = 0, product = 0;
+		for (int i = 0; i < n; i++) {
+			double bike = TasteVariationScoringParameters.deviation("p" + i, "bike", 1);
+			double ride = TasteVariationScoringParameters.deviation("p" + i, "ride", 1);
+			sum += bike;
+			squares += bike * bike;
+			product += bike * ride;
+		}
+		assertEquals(0, sum / n, 0.03);
+		assertEquals(1, squares / n, 0.04);
+		assertEquals(0, product / n, 0.03);
+		assertEquals(TasteVariationScoringParameters.deviation("p1", "bike", 1),
+				TasteVariationScoringParameters.deviation("p1", "bike", 1));
+		assertNotEquals(TasteVariationScoringParameters.deviation("p1", "bike", 1),
+				TasteVariationScoringParameters.deviation("p1", "bike", 2));
 	}
 }
