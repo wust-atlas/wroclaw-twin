@@ -1,0 +1,131 @@
+package pl.wroclaw.twin;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.matsim.api.core.v01.Coord;
+import org.matsim.api.core.v01.Id;
+import org.matsim.api.core.v01.Scenario;
+import org.matsim.api.core.v01.network.Link;
+import org.matsim.api.core.v01.network.Network;
+import org.matsim.api.core.v01.network.Node;
+import org.matsim.api.core.v01.population.Activity;
+import org.matsim.api.core.v01.population.Person;
+import org.matsim.api.core.v01.population.Plan;
+import org.matsim.api.core.v01.population.PopulationFactory;
+import org.matsim.core.config.Config;
+import org.matsim.core.config.ConfigUtils;
+import org.matsim.core.config.groups.ReplanningConfigGroup.StrategySettings;
+import org.matsim.core.config.groups.ScoringConfigGroup.ActivityParams;
+import org.matsim.core.controler.AbstractModule;
+import org.matsim.core.controler.Controler;
+import org.matsim.core.controler.OutputDirectoryHierarchy.OverwriteFileSetting;
+import org.matsim.core.events.handler.BasicEventHandler;
+import org.matsim.core.network.NetworkUtils;
+import org.matsim.core.population.PopulationUtils;
+import org.matsim.core.scenario.ScenarioUtils;
+
+class WroclawScenarioTest {
+
+	@TempDir
+	Path out;
+
+	/** 60 drivers on two parallel routes with little capacity, so that they queue and replan. */
+	private Scenario scenario(String name) {
+		Config config = ConfigUtils.createConfig();
+		config.controller().setOutputDirectory(out.resolve(name).toString());
+		config.controller().setOverwriteFileSetting(OverwriteFileSetting.deleteDirectoryIfExists);
+		config.controller().setLastIteration(4);
+		config.global().setNumberOfThreads(1);
+		config.qsim().setNumberOfThreads(1);
+		config.qsim().setEndTime(12 * 3600);
+		config.routing().setRoutingRandomness(0);
+		for (String type : List.of("home", "work")) {
+			config.scoring().addActivityParams(new ActivityParams(type).setTypicalDuration(4 * 3600));
+		}
+		config.replanning().addStrategySettings(strategy("ReRoute", 0.3));
+		config.replanning().addStrategySettings(strategy("SubtourModeChoice", 0.3));
+		config.replanning().addStrategySettings(strategy("ChangeExpBeta", 0.4));
+		config.subtourModeChoice().setModes(new String[]{"car", "walk", "bike", "pt"});
+		config.subtourModeChoice().setChainBasedModes(new String[]{"car"});
+
+		Scenario scenario = ScenarioUtils.createScenario(config);
+		Network network = scenario.getNetwork();
+		Node a = node(network, "a", 0, 0);
+		Node b = node(network, "b", 500, 0);
+		Node up = node(network, "up", 2000, 800);
+		Node down = node(network, "down", 2000, -900);
+		Node c = node(network, "c", 3500, 0);
+		Node d = node(network, "d", 4000, 0);
+		for (Node[] p : new Node[][]{{a, b}, {b, up}, {b, down}, {up, c}, {down, c}, {c, d}}) {
+			link(network, p[0], p[1]);
+			link(network, p[1], p[0]);
+		}
+		PopulationFactory f = scenario.getPopulation().getFactory();
+		for (int i = 0; i < 60; i++) {
+			Person person = f.createPerson(Id.createPersonId("p" + i));
+			PopulationUtils.putSubpopulation(person, "person");
+			Plan plan = f.createPlan();
+			plan.addActivity(activity(f, "home", "a_b", 7 * 3600 + 5 * i));
+			plan.addLeg(f.createLeg("car"));
+			plan.addActivity(activity(f, "work", "c_d", 11 * 3600 + 5 * i));
+			plan.addLeg(f.createLeg("car"));
+			plan.addActivity(activity(f, "home", "a_b", Double.NaN));
+			person.addPlan(plan);
+			scenario.getPopulation().addPerson(person);
+		}
+		return scenario;
+	}
+
+	private static StrategySettings strategy(String name, double weight) {
+		return new StrategySettings().setStrategyName(name).setWeight(weight).setSubpopulation("person");
+	}
+
+	private static Node node(Network network, String id, double x, double y) {
+		return NetworkUtils.createAndAddNode(network, Id.createNodeId(id), new Coord(x, y));
+	}
+
+	private static void link(Network network, Node from, Node to) {
+		double length = NetworkUtils.getEuclideanDistance(from.getCoord(), to.getCoord());
+		NetworkUtils.createAndAddLink(network, Id.createLinkId(from.getId() + "_" + to.getId()), from, to, length, 14, 300, 1);
+	}
+
+	private static Activity activity(PopulationFactory f, String type, String link, double end) {
+		Activity a = f.createActivityFromLinkId(type, Id.create(link, Link.class));
+		a.setCoord(link.equals("a_b") ? new Coord(250, 0) : new Coord(3750, 0));
+		if (!Double.isNaN(end)) {
+			a.setEndTime(end);
+		}
+		return a;
+	}
+
+	/** Every event of every iteration, as text. {@code ours}: with the modules of WroclawScenario. */
+	private List<String> events(String name, boolean ours) {
+		List<String> events = new ArrayList<>();
+		Controler controler = new Controler(scenario(name));
+		if (ours) {
+			new WroclawScenario().prepareControler(controler);
+		}
+		controler.addOverridingModule(new AbstractModule() {
+			@Override
+			public void install() {
+				addEventHandlerBinding().toInstance((BasicEventHandler) e -> events.add(e.toString()));
+			}
+		});
+		controler.run();
+		return events;
+	}
+
+	@Test
+	void oneThreadModeGivesTheSameEventsAsTheDefaultEngine() {
+		List<String> expected = events("default", false);
+		assertTrue(expected.size() > 1000, "too few events: " + expected.size());
+		assertEquals(expected, events("ours", true));
+	}
+}
