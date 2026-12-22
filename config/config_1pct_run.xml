@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE config SYSTEM "http://www.matsim.org/files/dtd/config_v2.dtd">
+<!-- Wroclaw 1% run. Activity scoring params are generated in WroclawScenario, not listed here.
+     modeParams constant, monetaryDistanceRate and marginalUtilityOfTraveling_util_hr are taken from
+     matsim-berlin v7.1.1 input/v7.1/berlin-v7.1-1pct.config.xml (GPL v2 project; numbers only). Partial:
+     dailyMonetaryConstant, performing, incomeExponent and tasteVariations are not taken over.
+     marginalUtilityOfMoney is the MATSim default 1.0 (Berlin: 0.397322). Uncalibrated. -->
+<config>
+	<module name="global">
+		<param name="randomSeed" value="20261122"/>
+		<param name="coordinateSystem" value="EPSG:2180"/>
+		<param name="numberOfThreads" value="4"/>
+	</module>
+	<module name="network">
+		<param name="inputNetworkFile" value="../data/matsim/network.xml.gz"/>
+	</module>
+	<module name="plans">
+		<param name="inputPlansFile" value="../data/matsim/plans_1pct.xml.gz"/>
+	</module>
+	<module name="households">
+		<param name="inputFile" value="../data/matsim/households_1pct.xml.gz"/>
+	</module>
+	<module name="controller">
+		<param name="outputDirectory" value="output/run-1pct-modeparams"/>
+		<param name="lastIteration" value="3"/>
+		<param name="overwriteFiles" value="deleteDirectoryIfExists"/>
+	</module>
+	<module name="qsim">
+		<param name="endTime" value="30:00:00"/>
+		<param name="numberOfThreads" value="4"/>
+		<param name="mainMode" value="car"/>
+		<param name="flowCapacityFactor" value="0.01"/>
+		<param name="storageCapacityFactor" value="0.0316"/>
+	</module>
+	<module name="routing">
+		<param name="networkModes" value="car"/>
+		<param name="clearDefaultTeleportedModeParams" value="true"/>
+		<parameterset type="teleportedModeParameters">
+			<param name="mode" value="walk"/>
+			<param name="beelineDistanceFactor" value="1.3"/>
+			<param name="teleportedModeSpeed" value="1.278"/>
+		</parameterset>
+		<parameterset type="teleportedModeParameters">
+			<param name="mode" value="bike"/>
+			<param name="beelineDistanceFactor" value="1.3"/>
+			<param name="teleportedModeSpeed" value="3.889"/>
+		</parameterset>
+		<parameterset type="teleportedModeParameters">
+			<param name="mode" value="pt"/>
+			<param name="beelineDistanceFactor" value="1.3"/>
+			<param name="teleportedModeSpeed" value="5.000"/>
+		</parameterset>
+		<parameterset type="teleportedModeParameters">
+			<param name="mode" value="ride"/>
+			<param name="beelineDistanceFactor" value="1.3"/>
+			<param name="teleportedModeSpeed" value="8.333"/>
+		</parameterset>
+	</module>
+	<module name="scoring">
+		<parameterset type="modeParams">
+			<param name="mode" value="car"/>
+			<param name="constant" value="-0.7347353805149114"/>
+			<param name="marginalUtilityOfTraveling_util_hr" value="0.0"/>
+			<param name="monetaryDistanceRate" value="-1.49E-4"/>
+		</parameterset>
+		<parameterset type="modeParams">
+			<param name="mode" value="ride"/>
+			<param name="constant" value="-6.239457898898021"/>
+			<param name="marginalUtilityOfTraveling_util_hr" value="-4.442946"/>
+			<param name="monetaryDistanceRate" value="-1.49E-4"/>
+		</parameterset>
+		<parameterset type="modeParams">
+			<param name="mode" value="pt"/>
+			<param name="constant" value="-1.5457706277415049"/>
+			<param name="marginalUtilityOfTraveling_util_hr" value="0.0"/>
+			<param name="monetaryDistanceRate" value="0.0"/>
+		</parameterset>
+		<parameterset type="modeParams">
+			<param name="mode" value="bike"/>
+			<param name="constant" value="-1.2333836433785272"/>
+			<param name="marginalUtilityOfTraveling_util_hr" value="-1.309362"/>
+			<param name="monetaryDistanceRate" value="0.0"/>
+		</parameterset>
+		<parameterset type="modeParams">
+			<param name="mode" value="walk"/>
+			<param name="constant" value="0.0"/>
+			<param name="marginalUtilityOfTraveling_util_hr" value="0.0"/>
+			<param name="monetaryDistanceRate" value="0.0"/>
+		</parameterset>
+	</module>
+	<module name="subtourModeChoice">
+		<param name="modes" value="car,pt,bike,walk,ride"/>
+		<param name="chainBasedModes" value="car,bike"/>
+		<param name="considerCarAvailability" value="true"/>
+	</module>
+	<module name="replanning">
+		<param name="fractionOfIterationsToDisableInnovation" value="0.9"/>
+		<param name="maxAgentPlanMemorySize" value="5"/>
+		<parameterset type="strategysettings">
+			<param name="strategyName" value="BestScore"/>
+			<param name="subpopulation" value="person"/>
+			<param name="weight" value="0.55"/>
+		</parameterset>
+		<parameterset type="strategysettings">
+			<param name="strategyName" value="ReRoute"/>
+			<param name="subpopulation" value="person"/>
+			<param name="weight" value="0.15"/>
+		</parameterset>
+		<parameterset type="strategysettings">
+			<param name="strategyName" value="TimeAllocationMutator"/>
+			<param name="subpopulation" value="person"/>
+			<param name="weight" value="0.15"/>
+		</parameterset>
+		<parameterset type="strategysettings">
+			<param name="strategyName" value="SubtourModeChoice"/>
+			<param name="subpopulation" value="person"/>
+			<param name="weight" value="0.15"/>
+		</parameterset>
+		<parameterset type="strategysettings">
+			<param name="strategyName" value="BestScore"/>
+			<param name="subpopulation" value="external"/>
+			<param name="weight" value="0.85"/>
+		</parameterset>
+		<parameterset type="strategysettings">
+			<param name="strategyName" value="ReRoute"/>
+			<param name="subpopulation" value="external"/>
+			<param name="weight" value="0.15"/>
+		</parameterset>
+	</module>
+</config>
