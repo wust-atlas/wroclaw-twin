@@ -25,6 +25,8 @@ uv run pytest                               # testy nie potrzebują danych ani J
 uv run wroclaw-calib targets                # zbuduj cele
 uv run wroclaw-calib calibrate              # kalibracja ASC od początku do końca; wymaga zbudowanego jara
 uv run wroclaw-calib study                  # tabela trialów bieżącej sesji
+uv run wroclaw-calib evaluate --workdir runs/ocena --seeds 3001 3002 3003 3004 \
+    a=runs/asc-calibration/constants_run_config-s1001.yaml
 uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd względem celów
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
 uv run wroclaw-calib report <katalog>...    # dashboardy SimWrapper; podgląd: simwrapper here
@@ -32,7 +34,7 @@ uv run wroclaw-calib report <katalog>...    # dashboardy SimWrapper; podgląd: s
 
 Ustawienia są w `configs/calibration.yaml`, parametry scoringu podawane do jara w `configs/base_params.yaml`.
 Inny plik ustawień: `wroclaw-calib --config <plik.yaml> calibrate`. Ścieżki w poleceniach `score`
-i `report` są względem bieżącego katalogu, a w YAML względem katalogu repozytorium.
+i `report` są względem bieżącego katalogu, a w YAML i w `evaluate --workdir` względem katalogu repozytorium.
 
 ## Jak działa `calibrate`
 
@@ -60,8 +62,8 @@ Ctrl-C, `SIGTERM` i zamknięcie terminala kończą też uruchomione symulacje (`
 Przerwaną sesję wznawia to samo polecenie: ukończone runy nie są powtarzane. Jeśli zmieniło się cokolwiek, co
 wpływa na wynik, sesja odmówi wznowienia i trzeba podać nowy `workdir`.
 
-Run przechodzi walidację także dzięki szczęśliwemu seedowi, dlatego stałe trzeba ocenić osobno, na seedach,
-których kalibracja nie używała. `calibrate` sprawdza tylko udziały środków transportu.
+Run przechodzi walidację także dzięki szczęśliwemu seedowi, dlatego stałe ocenia się osobno poleceniem
+`evaluate`, na seedach, których kalibracja nie używała. `calibrate` sprawdza tylko udziały środków transportu.
 
 Stałe skalibrowane na próbie 1% przy `flowCapacityFactor` 0.01 nie przenoszą się na 10%: w małej próbie auta jadą
 wolniej. Domyślne ustawienie to nadal 0.01.

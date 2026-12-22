@@ -1,4 +1,4 @@
-"""Command line: wroclaw-calib targets | score | baseline | report | calibrate | study."""
+"""Command line: wroclaw-calib targets | score | baseline | report | calibrate | evaluate | study."""
 
 from __future__ import annotations
 
@@ -56,6 +56,22 @@ def main(argv=None):
         "--trials",
         type=int,
         help="step_rule: trial limit per chain, the same when a session is resumed; matsim_tools: number of trials (default: from the YAML)",
+    )
+    e = sub.add_parser(
+        "evaluate",
+        help="run fixed constants with fresh seeds; mean error per mode with a 95 %% interval",
+    )
+    e.add_argument("--workdir", required=True)
+    e.add_argument("--seeds", type=int, nargs="+", required=True)
+    e.add_argument("--iterations", type=int)
+    e.add_argument("--parallel", type=int)
+    e.add_argument(
+        "--args",
+        default="",
+        help="extra arguments for the jar, one string; write it with =: --args='--config:a.b=1'",
+    )
+    e.add_argument(
+        "params", nargs="+", help="label=params.yaml (with a constant per mode)"
     )
     sub.add_parser("study", help="print the trials of calibration.workdir as a table")
     a = ap.parse_args(argv)
@@ -122,6 +138,14 @@ def main(argv=None):
             print(f"{ch.name}: {ch.state} after {ch.trial + 1} trials")
         if not any(ch.state == "passed" for ch in chains):
             raise SystemExit(1)
+    elif a.cmd == "evaluate":
+        from .evaluate import run as run_evaluation
+
+        sets = dict(x.split("=", 1) for x in a.params)
+        table = run_evaluation(
+            s, sets, a.seeds, s.path(a.workdir), a.iterations, a.args, a.parallel
+        )
+        print(table.to_string(index=False))
     elif a.cmd == "study":
         trajectory = s.path(s["calibration"]["workdir"]) / "trajectory.csv"
         if s["calibration"]["method"] == "step_rule":
