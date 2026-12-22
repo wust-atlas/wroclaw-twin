@@ -1,0 +1,30 @@
+# Explicit scoring parameters passed to the jar with --yaml (MATSimApplication),
+# so no run depends on MATSim defaults. Values copied from matsim-berlin v7.1.1
+# input/v7.1/berlin-v7.1-1pct.config.xml (not from mode_params_estimated.yaml):
+# constant, monetaryDistanceRate, marginalUtilityOfTraveling_util_hr.
+# Partial copy: dailyMonetaryConstant, performing, incomeExponent and tasteVariations are not copied.
+# marginalUtilityOfMoney = 1.0 is the MATSim default (Berlin: 0.397322). Uncalibrated.
+#
+# Layout as in matsim-berlin input/v7.0/mode_params_estimated.yaml and
+# matsim.calibration.base.CalibratorBase.get_mode_params: scoring > scoringParameters[0] > modeParams[].
+# `mode` must be the first key of each modeParams entry: MATSimApplication matches existing
+# parameter sets on the leading keys. The calibrator adds `constant` per mode and trial.
+scoring:
+  scoringParameters:
+    - marginalUtilityOfMoney: 1.0
+      modeParams:
+        - mode: car
+          marginalUtilityOfTraveling_util_hr: 0.0
+          monetaryDistanceRate: -1.49e-4
+        - mode: ride
+          marginalUtilityOfTraveling_util_hr: -4.442946
+          monetaryDistanceRate: -1.49e-4
+        - mode: pt
+          marginalUtilityOfTraveling_util_hr: 0.0
+          monetaryDistanceRate: 0.0
+        - mode: bike
+          marginalUtilityOfTraveling_util_hr: -1.309362
+          monetaryDistanceRate: 0.0
+        - mode: walk
+          marginalUtilityOfTraveling_util_hr: 0.0
+          monetaryDistanceRate: 0.0

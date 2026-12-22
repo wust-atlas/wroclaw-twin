@@ -1,0 +1,68 @@
+# Calibration framework v0: every input-specific value lives here.
+# Relative paths are resolved against `repo_root`, which is relative to this file.
+repo_root: ../..
+
+targets:
+  version: targets_v1
+  dir: data/derived/kbr24/targets_v1          # gitignored, KBR-derived (licence not stated)
+  sources:
+    microdata: data/raw/kbr24/kbrwr_2024_baza_danych_gospodarstwa_domowe.xlsx
+    counts: data/raw/kbr24/zal_3.3_wyniki_pomiarow_ruchu_drogowego.xlsx
+  # Sanity check of the weighted microdata against published KBR 2024 results. Source: Urząd Miejski
+  # Wrocławia, 2024-12-03, https://www.wroclaw.pl/komunikacja/kompleksowe-badanie-ruchu-2024-we-wroclawiu-i-gminach-sasiednich-wyniki
+  # (walking 33.1 %, cycling 4.7 %, "1,4 miliona" trips a day). Put only published figures here.
+  validation:
+    published_pct: {pieszo: 33.1, rowerem: 4.7}
+    tolerance_pp: 1.0
+    weighted_trips: 1400000
+    weighted_trips_tolerance: 50000
+  min_cell_trips: 10                            # suppress aggregate cells below this many unweighted trips
+  counts:
+    keep_areas: [Kordon Wrocławia, Ring 1, Ring 2, Ring 3, Poza ringami]
+    excluded_areas: [AOW, Kordon obszaru]
+    validation_areas: [Ring 3]
+    gateway_areas: [Kordon Wrocławia]
+    weekdays: [1, 2, 3]                         # Tue..Thu (Mon = 0)
+
+population:
+  # How residents are told apart from visitors in output_persons.csv:
+  # residents are subpopulation=person, visitors are subpopulation=external.
+  name: residents
+  column: subpopulation
+  value: person
+
+# Survey mode group -> MATSim main_mode. Modes outside this list are dropped from shares.
+modes: [walk, car, pt, bike, ride]
+fixed_mode: walk
+mode_mapping:                                    # KBR STagr1 -> MATSim mode group
+  pieszo: walk
+  rowerem: bike
+  hulajnogą/hulajnogą elektryczną/UTO: bike
+  autobusem/tramwajem: pt
+  pociągiem: pt
+  komunikacją zbiorową z przesiadkami: pt
+  samochodem osobowym: car                      # passenger via ST1, see car_passenger_st1
+  taxi/uberem/boltem: ride
+  samochodem dostawczym: car
+  motocyklem/skuterem/motorowerem: car
+  inne: other
+  komunikacją indywidualną z przesiadkami: other
+car_passenger_st1: samochodem osobowym jako pasażer
+
+calibration:
+  study_name: calib
+  workdir: runs/calibration                    # gitignored: calib.db, params/, runs/
+  jar: target/wroclaw-matsim.jar
+  config: config/config_1pct_run.xml          # its constants are overridden by --yaml
+  base_params: calibration/configs/base_params.yaml
+  iterations: 3                                 # per trial; 1% proof-of-run setting
+  trials: 2
+  args: ""                                      # extra CLI args passed to the jar
+  jvm_args: "-Xmx6g"
+  tolerance_abs: 0.005                          # 0.5 pp; Wroclaw choice, matsim-berlin calibrate.py has no tolerance.
+  lr: {start: 0.8, end: 1.4, interval: 15}      # matsim-berlin calibrate.py
+  chain_runs: default                           # matsim.calibration.utils.default_chain_scheduler
+  # Placeholder ASCs: matsim-berlin v7.1.1 calibrate.py `initial`, uncalibrated for Wroclaw.
+  # Two constant sets are in use. These starting values feed the calibrator loop and are passed via
+  # --yaml, which overrides the modeParams constants in config/config_1pct_run.xml (used by runs without --yaml).
+  initial: {bike: -1.208608, pt: -1.118097, car: -1.857432, ride: -5.1}
