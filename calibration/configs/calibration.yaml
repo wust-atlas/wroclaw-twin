@@ -85,6 +85,8 @@ calibration:
     workdir: runs/calibration                   # gitignored: calib.db, params/, runs/
     config: config/config_1pct_run.xml
     iterations: 3                               # per trial; proof-of-run setting
+    args: ""                                    # not shared with step_rule: threads change the random streams
+    jvm_args: "-Xmx6g"
     trials: 2
     tolerance_abs: 0.005                        # 0.5 pp; Wroclaw choice, matsim-berlin calibrate.py has no tolerance
     lr: {start: 0.8, end: 1.4, interval: 15}    # matsim-berlin calibrate.py
