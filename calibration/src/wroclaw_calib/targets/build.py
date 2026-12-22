@@ -23,7 +23,10 @@ def build_all(s: Settings, which: tuple[str, ...] = ("mode_share", "counts")) ->
     m["car_passenger_st1"] = s["car_passenger_st1"]
     m["population"] = s["population"]
     m["min_cell_trips"] = t["min_cell_trips"]
-    m["summary"] = summary
-    with open(out / "targets" / "manifest.json", "w", encoding="utf-8") as f:
+    # with --only, keep what the manifest says about the other target set
+    path = out / "targets" / "manifest.json"
+    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    m["summary"] = {**old.get("summary", {}), **summary}
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(m, f, indent=2, ensure_ascii=False)
     return summary

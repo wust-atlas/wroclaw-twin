@@ -68,7 +68,9 @@ def test_iteration_shares_read_like_final(run_dir):
 
 def test_iteration_shares_follow_each_file(run_dir):
     add_iteration(
-        run_dir, 0, TRIPS.replace("r1;2;r1_2;5000;car;car", "r1;2;r1_2;5000;walk;walk")
+        run_dir,
+        0,
+        TRIPS.replace("r1;2;r1_2;5000;4000;car;car", "r1;2;r1_2;5000;4000;walk;walk"),
     )
     add_iteration(run_dir, 3)
     df = scorer.iteration_mode_shares(run_dir, S).pivot(
@@ -116,8 +118,8 @@ def test_build_session(tmp_path):
     assert g.loc["A", "seeds"] == 2 and g.loc["A", "walk_diff_pp_sd"] == 0
     d = rep.distance.set_index(["run", "mode"])
     assert (
-        d.loc[("A-s1", "car"), "dist_km_mean"] == 5.0
-    )  # residents only (r1's car trip)
+        d.loc[("A-s1", "car"), "dist_km_mean"] == 4.0
+    )  # residents only (r1's car trip), straight line
     assert d.loc[("A-s1", "car"), "dur_min_mean"] == 10.0
     v = rep.visitors.set_index("run")
     assert v.loc["A-s1", "subpopulation"] == "external" and v.loc["A-s1", "trips"] == 2

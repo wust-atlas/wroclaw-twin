@@ -539,7 +539,7 @@ def _distance(rep: Report, out: Path) -> tuple[dict, dict]:
                 hline=1,
                 width=2,
                 height=5,
-                description="residents; traveled_distance (network) vs KBR odleglosc (weighted mean); 1 = equal",
+                description="residents; straight line (euclidean_distance) vs KBR odleglosc (weighted mean); 1 = equal",
             ),
             _bars(
                 "Mean travel time: simulated / KBR",

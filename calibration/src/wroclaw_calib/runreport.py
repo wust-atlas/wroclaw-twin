@@ -192,9 +192,13 @@ def _minutes(t: pd.Series) -> pd.Series:
 def distance_table(
     trips: pd.DataFrame, run_id: str, modes: list[str], kbr: pd.DataFrame
 ) -> pd.DataFrame:
-    """Residents' trips: traveled distance (km) and travel time (min) per main mode vs KBR."""
+    """Residents' trips: straight-line distance (km) and travel time (min) per main mode vs KBR.
+
+    KBR `odleglosc` is the straight line between zone centroids, so the model side is
+    `euclidean_distance`, not the longer `traveled_distance`.
+    """
     t = trips.assign(
-        dist_km=trips.traveled_distance / 1000, dur_min=_minutes(trips.trav_time)
+        dist_km=trips.euclidean_distance / 1000, dur_min=_minutes(trips.trav_time)
     )
     rows = []
     k = kbr.set_index("grp")

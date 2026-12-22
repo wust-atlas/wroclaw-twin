@@ -208,6 +208,18 @@ def distance_duration(t: pd.DataFrame, min_n: int) -> pd.DataFrame:
     return dm
 
 
+def distance_bands(t: pd.DataFrame, min_n: int) -> pd.DataFrame:
+    """Weighted trips per mode group and distance band (validity.BANDS_KM), small cells suppressed."""
+    from ..validity import band
+
+    km = pd.to_numeric(t["odleglosc"], errors="coerce")
+    d = t.assign(band=band(km)).dropna(subset=["band"])
+    g = d.groupby(["grp", "band"], observed=False).agg(n=("w", "size"), w=("w", "sum"))
+    g["share_of_mode"] = g.w / g.groupby(level="grp").w.transform("sum")
+    g.loc[g.n < min_n, ["w", "share_of_mode"]] = None
+    return g.reset_index()
+
+
 def build(xlsx: Path, out: Path, s) -> dict:
     """Write targets/mode_share.csv and the aggregate tables to `out`. Returns a summary."""
     df, labels = read_microdata(xlsx)
@@ -242,6 +254,9 @@ def build(xlsx: Path, out: Path, s) -> dict:
     shares_by(t, "MOT", min_n).to_csv(aux / "mode_group_shares_by_purpose_MOT.csv")
     distance_duration(t, min_n).to_csv(
         aux / "distance_duration_by_mode.csv", index=False
+    )
+    distance_bands(t, min_n).round({"w": 0, "share_of_mode": 4}).to_csv(
+        aux / "distance_bands_by_mode.csv", index=False
     )
     pd.Series(labels, name="label").rename_axis("code").to_csv(
         aux / "column_labels.csv"
