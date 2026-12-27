@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from wroclaw_calib import runreport, validity
+from wroclaw_calib import validity
 from wroclaw_calib.targets import microdata
 
 
@@ -50,7 +50,7 @@ def test_distance_is_compared_as_a_straight_line():
             "dur_min_wmedian": [20.0],
         }
     )
-    t = runreport.distance_table(trips, "r", ["bike"], kbr).set_index("mode")
+    t = validity.distance_table(trips, "r", ["bike"], kbr).set_index("mode")
     assert t.loc["bike", "dist_ratio"] == 1.0 and t.loc["bike", "dur_ratio"] == 0.5
 
 
