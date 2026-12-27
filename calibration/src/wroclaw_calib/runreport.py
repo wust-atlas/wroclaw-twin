@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import manifest, schema, scorer
+from . import manifest, schema, scorer, validity
 
 PCT = 100.0
 
@@ -185,47 +185,6 @@ def cliff(
     return round(max(abs(a[c] - b[c]) for c in cols), 2)
 
 
-def _minutes(t: pd.Series) -> pd.Series:
-    return pd.to_timedelta(t).dt.total_seconds() / 60
-
-
-def distance_table(
-    trips: pd.DataFrame, run_id: str, modes: list[str], kbr: pd.DataFrame
-) -> pd.DataFrame:
-    """Residents' trips: straight-line distance (km) and travel time (min) per main mode vs KBR.
-
-    KBR `odleglosc` is the straight line between zone centroids, so the model side is
-    `euclidean_distance`, not the longer `traveled_distance`.
-    """
-    t = trips.assign(
-        dist_km=trips.euclidean_distance / 1000, dur_min=_minutes(trips.trav_time)
-    )
-    rows = []
-    k = kbr.set_index("grp")
-    for m in [*modes, "all"]:
-        d = t if m == "all" else t[t.main_mode == m]
-        kb = k.loc[m] if m in k.index else None
-        rows.append(
-            {
-                "run": run_id,
-                "mode": m,
-                "n_trips": len(d),
-                "dist_km_mean": d.dist_km.mean(),
-                "kbr_dist_km_mean": None if kb is None else kb.dist_km_wmean,
-                "dist_km_median": d.dist_km.median(),
-                "kbr_dist_km_median": None if kb is None else kb.dist_km_wmedian,
-                "dur_min_mean": d.dur_min.mean(),
-                "kbr_dur_min_mean": None if kb is None else kb.dur_min_wmean,
-                "dur_min_median": d.dur_min.median(),
-                "kbr_dur_min_median": None if kb is None else kb.dur_min_wmedian,
-            }
-        )
-    df = pd.DataFrame(rows)
-    df["dist_ratio"] = df.dist_km_mean / df.kbr_dist_km_mean
-    df["dur_ratio"] = df.dur_min_mean / df.kbr_dur_min_mean
-    return df.round(3)
-
-
 def visitor_table(run_dir: Path, s, run_id: str) -> pd.DataFrame:
     """Per subpopulation other than residents: persons, trips, modes, distance, final executed score."""
     trips, persons = scorer.read_trips(
@@ -295,7 +254,7 @@ def run_rows(
     return (
         row,
         it,
-        distance_table(trips, r.run_id, modes, kbr),
+        validity.distance_table(trips, r.run_id, modes, kbr),
         visitor_table(r.dir, s, r.run_id),
     )
 
