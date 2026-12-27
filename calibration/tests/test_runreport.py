@@ -70,9 +70,12 @@ def test_without_counts_and_hours_the_report_says_not_checked(targets, report):
     assert status["Natężenia w punktach pomiarowych"] == verdict.UNKNOWN
 
 
-def test_report_command_prints_the_verdicts(run, targets, monkeypatch, capsys):
+def test_report_command_prints_the_verdicts_and_writes_the_dashboards(
+    run, targets, monkeypatch, capsys
+):
     monkeypatch.setattr(cli.settings, "load", lambda p: REPORT_SETTINGS)
     monkeypatch.setattr(cli, "target_path", lambda s: targets)
     cli.main(["report", str(run)])
     out = capsys.readouterr().out
     assert "Udziały środków transportu" in out and "Gotowość popytu na auta" in out
+    assert (run / "dashboard-calib-1.yaml").exists() and "local network" in out

@@ -32,10 +32,11 @@ def main(argv=None):
     )
     b.add_argument("--out", required=True)
     b.add_argument("runs", nargs="+", help="label=run_dir")
-    r = sub.add_parser(
-        "report", help="what one run can be used for: verdicts against KBR 2024"
-    )
+    r = sub.add_parser("report", help="SimWrapper report of one run against KBR 2024")
     r.add_argument("run_dir")
+    r.add_argument(
+        "--out", help="folder for the dashboards (default: the run directory)"
+    )
     r.add_argument(
         "--sample",
         type=float,
@@ -103,7 +104,7 @@ def main(argv=None):
     elif a.cmd == "report":
         import sys
 
-        from . import runreport
+        from . import runreport, simwrapper
 
         rep = runreport.build(
             a.run_dir,
@@ -114,6 +115,14 @@ def main(argv=None):
         )
         for v in rep.verdicts:
             print(f"{v.status}: {v.aspect} ({v.result})")
+        out = a.out or a.run_dir
+        files = simwrapper.write(rep, out)
+        print(f"wrote {len(files)} dashboards to {out}")
+        print(
+            f"view: cd {out} && simwrapper here   (then open the printed localhost URL)\n"
+            "simwrapper shows the folder to the whole local network and the report holds"
+            " unpublished KBR data: stop it (Ctrl-C) when done"
+        )
     elif a.cmd == "calibrate":
         if s["calibration"]["method"] == "matsim_tools":
             from .calibrate import run
