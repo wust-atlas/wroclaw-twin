@@ -49,6 +49,15 @@ mode_mapping:                                    # KBR STagr1 -> MATSim mode gro
   komunikacją indywidualną z przesiadkami: other
 car_passenger_st1: samochodem osobowym jako pasażer
 
+# Rules behind the verdicts of `wroclaw-calib report`. The share rule is calibration.tolerance.
+report:
+  share_caution_factor: 2                       # "caution" up to this many times the tolerance
+  misplaced_hours: {ok: 0.05, caution: 0.10}    # share of car departures in the wrong hour; chosen 2026-12-22, no source
+  ratio_band: [0.8, 1.25]                       # model / KBR: mean distance, mean time, volume per area
+  caution_modes: [car, pt]                      # "caution" if at least these modes are inside the band
+  caution_areas: [Ring 3]                       # the same for count areas
+  hexagon_m: 500                                # circumradius of the hexagons in the map of trip ends
+
 calibration:
   method: step_rule                             # step_rule (chains.py) or matsim_tools (calibrate.py)
   workdir: runs/asc-calibration                 # gitignored; one session per workdir, resumed when it exists

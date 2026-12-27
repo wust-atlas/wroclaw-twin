@@ -1,4 +1,4 @@
-"""Command line: wroclaw-calib targets | score | baseline | calibrate | evaluate |
+"""Command line: wroclaw-calib targets | score | baseline | report | calibrate | evaluate |
 validate | study."""
 
 from __future__ import annotations
@@ -32,6 +32,15 @@ def main(argv=None):
     )
     b.add_argument("--out", required=True)
     b.add_argument("runs", nargs="+", help="label=run_dir")
+    r = sub.add_parser(
+        "report", help="what one run can be used for: verdicts against KBR 2024"
+    )
+    r.add_argument("run_dir")
+    r.add_argument(
+        "--sample",
+        type=float,
+        help="sample of the population, e.g. 0.1 (default: from the plans file name, plans_10pct)",
+    )
     c = sub.add_parser(
         "calibrate",
         help="run or continue the ASC calibration (calibration.method: step_rule or matsim_tools)",
@@ -91,6 +100,20 @@ def main(argv=None):
             s.path(a.out) if not a.out.startswith((".", "/")) else a.out,
         )
         print(f"written {a.out}")
+    elif a.cmd == "report":
+        import sys
+
+        from . import runreport
+
+        rep = runreport.build(
+            a.run_dir,
+            s,
+            target_path(s),
+            a.sample,
+            progress=lambda m: print(m, file=sys.stderr),
+        )
+        for v in rep.verdicts:
+            print(f"{v.status}: {v.aspect} ({v.result})")
     elif a.cmd == "calibrate":
         if s["calibration"]["method"] == "matsim_tools":
             from .calibrate import run

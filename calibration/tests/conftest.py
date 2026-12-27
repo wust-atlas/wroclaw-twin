@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from wroclaw_calib import settings
+from wroclaw_calib import runreport, settings
 
 PERSONS = """person;executed_score;first_act_x;first_act_y;first_act_type;subpopulation
 r1;1.0;0;0;home;person
@@ -263,3 +263,74 @@ def count_targets():
             "target_d",
         ],
     )
+
+
+REPORT_SETTINGS = {
+    "population": {"name": "residents", "column": "subpopulation", "value": "person"},
+    "modes": MODES,
+    "calibration": {"tolerance": {"max_pp": 1.0, "max_rel": 0.1}},
+    "report": {
+        "share_caution_factor": 2,
+        "misplaced_hours": {"ok": 0.05, "caution": 0.10},
+        "ratio_band": [0.8, 1.25],
+        "caution_modes": ["car", "pt"],
+        "caution_areas": ["Ring 3"],
+        "hexagon_m": 500,
+    },
+}
+
+
+@pytest.fixture
+def targets(tmp_path):
+    t, aux = tmp_path / "tv1" / "targets", tmp_path / "tv1" / "aux"
+    t.mkdir(parents=True)
+    aux.mkdir()
+    pd.DataFrame(
+        {
+            "population": "residents",
+            "mode_group": MODES,
+            "share": [0.4, 0.2, 0.2, 0.1, 0.1],
+            "n_trips_unweighted": 10,
+            "source": "s",
+            "definition": "d",
+        }
+    ).to_csv(t / "mode_share.csv", index=False)
+    pd.DataFrame(
+        {
+            "grp": [*MODES, "all"],
+            "dist_km_wmean": 4.0,
+            "dist_km_wmedian": 4.0,
+            "dur_min_wmean": 20.0,
+            "dur_min_wmedian": 20.0,
+        }
+    ).to_csv(aux / "distance_duration_by_mode.csv", index=False)
+    pd.DataFrame({"grp": MODES, "band": "3-5", "share_of_mode": 1.0}).to_csv(
+        aux / "distance_bands_by_mode.csv", index=False
+    )
+    pd.DataFrame(
+        {
+            "hour": [7, 8, 16],
+            "bike": [None, 50.0, None],
+            "car": [100.0, 50.0, 100.0],
+            "other": None,
+            "pt": None,
+            "ride": None,
+            "walk": None,
+            "n_trips": 100,
+            "weighted_trips": [100.0, 100.0, 100.0],
+        }
+    ).to_csv(aux / "mode_group_shares_by_hour.csv", index=False)
+    count_targets().to_csv(t / "counts.csv", index=False)
+    return t / "mode_share.csv"
+
+
+@pytest.fixture
+def report(run, targets):
+    """Builds the report of the made-up run; keyword arguments go to runreport.build."""
+
+    def build(**kw):
+        return runreport.build(
+            run, REPORT_SETTINGS, targets, progress=lambda m: None, **kw
+        )
+
+    return build
