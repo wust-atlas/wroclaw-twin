@@ -82,5 +82,10 @@ oznaczone w plikach YAML.
 
 ## Eksperymenty
 
-Niezawodność reguły kroku, przenoszenie stałych z 1% na 10% i porównanie z KBR poza udziałami:
-[`docs/experiments/2026-12-22-asc-rule-reliability.md`](../docs/experiments/2026-12-22-asc-rule-reliability.md).
+Opisy metody i wyników, bez liczb pochodzących z mikrodanych KBR:
+
+- [2026-12-14, wybór planu i wygaszanie innowacji](../docs/experiments/2026-12-14-anneal-sweep.md): skąd ustawienia
+  `config_1pct_calib.xml`;
+- [2026-12-14, pierwsza kalibracja](../docs/experiments/2026-12-14-asc-calibration.md): skąd reguła kroku;
+- [2026-12-22, niezawodność reguły](../docs/experiments/2026-12-22-asc-rule-reliability.md): zbieżność z nowych punktów
+  startowych, przenoszenie stałych z 1% na 10%, zróżnicowanie preferencji.
