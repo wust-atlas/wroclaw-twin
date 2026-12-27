@@ -1,4 +1,4 @@
-"""Command line: wroclaw-calib targets | score | baseline | report | calibrate | evaluate |
+"""Command line: wroclaw-calib targets | score | baseline | calibrate | evaluate |
 validate | study."""
 
 from __future__ import annotations
@@ -32,23 +32,6 @@ def main(argv=None):
     )
     b.add_argument("--out", required=True)
     b.add_argument("runs", nargs="+", help="label=run_dir")
-    r = sub.add_parser(
-        "report",
-        help="SimWrapper run report (dashboard-calib-*.yaml) for runs, sessions or a calibration workdir",
-    )
-    r.add_argument(
-        "paths",
-        nargs="+",
-        help="run dirs, session dirs (with runs/) or calibration workdirs (with calib.db)",
-    )
-    r.add_argument(
-        "--out", help="folder for the dashboards (default: the single path given)"
-    )
-    r.add_argument(
-        "--network-run",
-        default="best",
-        help="run id for the network tab (default: lowest sum of absolute errors; 'none' to skip)",
-    )
     c = sub.add_parser(
         "calibrate",
         help="run or continue the ASC calibration (calibration.method: step_rule or matsim_tools)",
@@ -108,30 +91,6 @@ def main(argv=None):
             s.path(a.out) if not a.out.startswith((".", "/")) else a.out,
         )
         print(f"written {a.out}")
-    elif a.cmd == "report":
-        import sys
-
-        from . import runreport, simwrapper
-
-        if not a.out and len(a.paths) != 1:
-            ap.error("report: --out is required with several paths")
-        out = a.out or a.paths[0]
-        rep = runreport.build(
-            a.paths, s, target_path(s), progress=lambda m: print(m, file=sys.stderr)
-        )
-        net = None if a.network_run == "none" else a.network_run
-        files = simwrapper.write(
-            rep,
-            out,
-            cmd="wroclaw-calib report " + " ".join(sys.argv[2:]),
-            network_run=net,
-        )
-        print(
-            f"{len(rep.summary)} runs, {len(rep.skipped)} skipped; wrote {len(files)} dashboards to {out}"
-        )
-        print(
-            f"view: cd {out} && simwrapper here   (then open the printed localhost URL)"
-        )
     elif a.cmd == "calibrate":
         if s["calibration"]["method"] == "matsim_tools":
             from .calibrate import run
