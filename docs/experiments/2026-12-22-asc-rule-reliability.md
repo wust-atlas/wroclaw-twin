@@ -3,8 +3,9 @@
 Status: **finished**. Each protocol section was written and committed before the runs it describes; sections E to H were
 added during the session, with the reason stated in each.
 
-Mode-share targets, simulated shares and calibrated constants are not in this file: they are derived from the
-KBR microdata, which may not be published.
+Mode-share targets, simulated shares, calibrated constants and comparisons of distances and durations with KBR are not
+in this file: they are derived from the KBR microdata, which may not be published. For that reason the text of C and E
+was shortened on 2026-12-28. The criteria and whether they were met did not change.
 
 ## Why
 
@@ -66,8 +67,8 @@ chain, seed 3001.
 
 Added at 02:40, before any result of A-D was read; the reason is in the outputs of 2026-12-14. There, trips are sorted by
 distance almost without overlap: short ones walk, a narrow band around 1-2 km goes to bike and ride, the rest to pt and
-car. In KBR every mode is spread over all distances. With the same constants for everyone, choice depends on trip
-length alone. This would explain both the bike/ride swap and wrong distances.
+car. With the same constants for everyone, choice depends on trip length alone. This would explain both the bike/ride
+swap and wrong distances.
 
 Test: each resident gets a personal deviation N(0, sigma) from the constant of car, pt, bike and ride, drawn once
 (`tasteVariation` module, off by default). Sigma 1 and 2 utils, each with starts `run_config` and `zero` and chain
@@ -139,10 +140,10 @@ speed gives a flow factor of 0.016 (storage 0.045). That value was read off one 
 | A3 | mean of 4 fresh seeds within tolerance, 90% of passed chains | 6 of 6; 21 of 24 single runs | yes |
 | B1 | 10% within tolerance of the target | car too high and pt too low by 2.2-2.6 pp, both sets of constants | **no** |
 | B2 | 10% within tolerance of 1% | same direction, 2.2-3.0 pp | **no** |
-| C1 | mean distance and duration within 0.8-1.25 of KBR | no mode meets both; every mode is too fast | **no** |
+| C1 | mean distance and duration within 0.8-1.25 of KBR | not published | **no** |
 | D1 | share at the calibrated constant at least 90% of the share at 8, and slope below a third | 86%; slope ratio 0.32 | **no** |
 | E1 | trials down by a third against A | median 9.5 (sigma 1), 13 (sigma 2), against 20.5 | yes |
-| E2 | misplaced share down by 0.10 for bike and ride, up at most 0.05 elsewhere | met at sigma 1; at sigma 2 bike and ride also improve enough, but pt gets worse by 0.07 | sigma 1 only |
+| E2 | misplaced share down by 0.10 for bike and ride, up at most 0.05 elsewhere | not published | sigma 1 only |
 | F1 | 9 of 10 chains pass | 10 of 10 (95% interval 72-100%) | yes |
 | F2 | median trials at most 12 | 10 (8 to 13) | yes |
 | F3 | as A3 | 10 of 10; 36 of 40 single runs | yes |
@@ -178,10 +179,8 @@ every mode, where constants from 0.01 were 2.2-2.6 pp off. This is one chain and
 
 ### C: distances and durations
 
-Mode shares can be right while trips are not. Walk, bike and ride trips are too short, pt trips too long, and all modes
-too fast. For the teleported modes the reason is in the config: `ride` moves at 30 km/h and `pt` at 18 km/h with no
-access, waiting or parking time. No constant can correct this. KBR distances are between zone centroids and its
-durations are rounded by respondents, so the comparison is rough, but the differences are far larger than that.
+C1 is not met. In the config `ride` moves at 30 km/h and `pt` at 18 km/h, with no access, waiting or parking time, so no
+mode constant can change their durations.
 
 ### D: the car constant
 
@@ -192,12 +191,9 @@ from which they come, and that is the spread of 0.60 seen in A (0.26 in F, where
 
 ### E: taste variation
 
-All 8 chains pass, and their constants hold on fresh seeds (8 of 8 chains, 27 of 32 single runs). Taste variation breaks up
-the sorting of trips by distance: at sigma 1 the bike and ride profiles come much closer to KBR, at sigma 2 pt drifts away
-from it. Two caveats. The gain in trials is measured against A, where half of the chains never passed; against F the
-median (10) is about the same, so the parity jump alone gives the same speed. And durations still fail C1 for every mode
-at sigma 1, because the speeds are too high. Sigma was not fitted: these two values say that the direction is right, not
-which value to use.
+All 8 chains pass, and their constants hold on fresh seeds (8 of 8 chains, 27 of 32 single runs). The gain in trials is
+measured against A, where half of the chains never passed; against F the median (10) is about the same, so the parity
+jump alone gives the same speed. Sigma was not fitted, so these two values do not say which one to use.
 
 ### Runs
 
