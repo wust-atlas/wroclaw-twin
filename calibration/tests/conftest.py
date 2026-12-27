@@ -132,3 +132,134 @@ cp -r '{ready}' "$out"
         },
     }
     return settings.Settings(data, tmp_path / "calibration.yaml")
+
+
+# ---------------------------------------------------------------- a made-up town for the run report
+
+TOWN_CONFIG = """<?xml version="1.0" encoding="utf-8"?>
+<config>
+  <module name="global"><param name="randomSeed" value="7" /></module>
+  <module name="controller">
+    <param name="firstIteration" value="0" /><param name="lastIteration" value="3" />
+  </module>
+  <module name="replanning"><param name="fractionOfIterationsToDisableInnovation" value="0.5" /></module>
+  <module name="plans"><param name="inputPlansFile" value="{plans}" /></module>
+  <module name="qsim">
+    <param name="mainMode" value="car" /><param name="flowCapacityFactor" value="0.016" />
+  </module>
+  <module name="routing">
+    <parameterset type="teleportedModeParameters">
+      <param name="mode" value="pt" /><param name="teleportedModeSpeed" value="5.0" />
+    </parameterset>
+  </module>
+  <module name="scoring">
+    <parameterset type="scoringParameters">
+      <param name="subpopulation" value="null" />
+      <parameterset type="modeParams"><param name="mode" value="car" /><param name="constant" value="0.5" /></parameterset>
+    </parameterset>
+  </module>
+</config>
+"""
+# person, dep, travel time, metres, mode
+TOWN_TRIPS = [
+    ("r1", "07:50:00", "00:20:00", 4000, "car"),
+    ("r1", "16:00:00", "00:20:00", 4000, "car"),
+    ("r1", "24:10:00", "00:10:00", 80, "walk"),
+    ("r2", "08:00:00", "00:10:00", 160, "walk"),
+    ("r2", "09:00:00", "00:10:00", 1600, "bike"),
+    ("r2", "10:00:00", "00:10:00", 4800, "ride"),
+    ("r2", "11:00:00", "00:10:00", 3200, "pt"),
+    ("v1", "07:00:00", "00:20:00", 4000, "car"),
+]
+# a -> b -> c heading north, 1 km each; `back` heads south beside b
+TOWN_LINKS = """link;from_node;to_node;length;freespeed;capacity;lanes;modes;vol_car;geometry
+a;1;2;1000;10;100;1;car;3;LINESTRING( 360000 360000, 360000 361000 )
+b;2;3;1000;10;100;1;car;3;LINESTRING( 360000 361000, 360000 362000 )
+c;3;4;1000;10;100;1;car;0;LINESTRING( 360000 362000, 360000 363000 )
+back;3;2;1000;10;100;1;car;0;LINESTRING( 359990 362000, 359990 361000 )
+"""
+
+
+def gz(path, text):
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.write(text)
+
+
+def plans_xml():
+    route = (
+        '<leg mode="car">\n<route type="links" start_link="a">a b c</route>\n</leg>\n'
+    )
+    other = (
+        '<leg mode="car">\n<route type="links" start_link="c">c c c</route>\n</leg>\n'
+    )
+    n = {"r1": 2, "r2": 0, "v1": 1}
+    return (
+        "<population>\n"
+        + "".join(
+            f'<person id="{p}">\n<plan score="1" selected="no">\n{other * 3}</plan>\n'
+            f'<plan score="1" selected="yes">\n{route * k}</plan>\n</person>\n'
+            for p, k in n.items()
+        )
+        + "</population>\n"
+    )
+
+
+@pytest.fixture
+def run(tmp_path):
+    d = tmp_path / "R-s7"
+    d.mkdir()
+    trips = pd.DataFrame(
+        TOWN_TRIPS,
+        columns=["person", "dep_time", "trav_time", "euclidean_distance", "main_mode"],
+    )
+    trips["trip_id"] = [f"t{i}" for i in range(len(trips))]
+    trips["trip_number"] = trips.groupby("person").cumcount() + 1
+    trips["traveled_distance"] = trips.euclidean_distance * 1.3
+    trips["longest_distance_mode"] = trips["modes"] = trips.main_mode
+    trips["wait_time"] = "00:00:00"
+    legs = trips.assign(
+        mode=trips.main_mode, start_x=360000, start_y=360000, end_x=360000, end_y=363000
+    )
+    gz(d / "output_trips.csv.gz", trips.to_csv(sep=";", index=False))
+    gz(d / "output_legs.csv.gz", legs.to_csv(sep=";", index=False))
+    gz(d / "output_persons.csv.gz", PERSONS)
+    gz(d / "output_links.csv.gz", TOWN_LINKS)
+    gz(d / "output_plans.xml.gz", plans_xml())
+    (d / "output_config.xml").write_text(
+        TOWN_CONFIG.format(plans="data/plans_50pct.xml.gz")
+    )
+    for it, mode in ((1, "walk"), (3, "car")):
+        (d / "ITERS" / f"it.{it}").mkdir(parents=True)
+        t = trips.assign(main_mode=[mode, *trips.main_mode[1:]])
+        gz(
+            d / "ITERS" / f"it.{it}" / f"{it}.trips.csv.gz",
+            t.to_csv(sep=";", index=False),
+        )
+    return d
+
+
+def count_targets():
+    """Two count points, N of S, counted at 7 and 8 only; no link is near P2."""
+    rows = [
+        (p, area, 17.0, 51.1, x, 361500.0, "S", dst, h, n)
+        for p, area, x, dst, n in (
+            ("P1", "Ring 3", 360003.0, "N", 4.0),
+            ("P2", "Ring 1", 370000.0, "N", 9.0),
+        )
+        for h in (7, 8)
+    ]
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "point_id",
+            "area",
+            "lon",
+            "lat",
+            "x2180",
+            "y2180",
+            "src",
+            "dst",
+            "hour",
+            "target_d",
+        ],
+    )

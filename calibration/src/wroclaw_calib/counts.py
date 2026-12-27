@@ -1,30 +1,135 @@
-"""Counts metrics: stub for v0 (needs the final network to map count points to links).
+"""Road counts of KBR 2024 against one run: count points matched to links, cars per hour compared.
 
-Schemas (see schema.py):
-- targets/counts.csv (built by targets.counts): point_id, direction, hour, target_d, split
-  plus area, coordinates (EPSG:4326 and EPSG:2180), src/dst codes, target_e, n_dates,
-  min/max, gateway flag and VISUM_LinkNo (informational). target_d is vehicles of
-  category d per hour, mean over valid Tue-Thu dates.
-- metrics/counts.csv: point_id, link_id, hour, simulated, scale
-  simulated = vehicles on link_id in that hour from the final iteration's events or
-  linkstats; scale = 1 / sample size (e.g. 100 for the 1% sample).
-
-Planned loss: per point, direction and hour, simulated * scale against target_d on the
-`calibration` split; the `validation` split (Ring 3) is never used for fitting.
+A count direction is matched to the link that lies close to the point and heads the same way. Nobody has
+checked the matches by hand, so doubtful ones are flagged and kept. Only passenger cars (category d) are
+compared, over the hours in which the point was counted.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
+import math
+
+import numpy as np
+import pandas as pd
+
+BEARING = {
+    "N": 0,
+    "NE": 45,
+    "E": 90,
+    "SE": 135,
+    "S": 180,
+    "SW": 225,
+    "W": 270,
+    "NW": 315,
+}
+MAX_DIST_M = 40.0
+MAX_ANGLE_DEG = 60.0
+# A match is doubtful beyond these, or when a link this much further away carries a very different volume.
+DOUBT_DIST_M = 20.0
+DOUBT_ANGLE_DEG = 35.0
+RIVAL_M = 10.0
+RIVAL_RATIO = 2.0
+KEY = ["point_id", "src", "dst"]
 
 
-def map_points_to_links(count_targets: Path, network: Path) -> Path:
-    """Assign each (point_id, direction) to a MATSim link id. Not implemented in v0."""
-    raise NotImplementedError(
-        "count point to link mapping needs the final network (out of scope for v0)"
+def _distance(links: pd.DataFrame, x: float, y: float) -> np.ndarray:
+    """Distance (m) from a point to every link, as straight segments."""
+    x0, y0 = links.x0.to_numpy(), links.y0.to_numpy()
+    dx, dy = links.x1.to_numpy() - x0, links.y1.to_numpy() - y0
+    len2 = np.maximum(dx * dx + dy * dy, 1e-9)
+    t = np.clip(((x - x0) * dx + (y - y0) * dy) / len2, 0, 1)
+    return np.hypot(x0 + t * dx - x, y0 + t * dy - y)
+
+
+def match_points(points: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
+    """One row per point and direction: row number of the link (-1: none), distance, angle, doubt."""
+    heading = np.degrees(
+        np.arctan2(links.x1 - links.x0, links.y1 - links.y0)
+    ).to_numpy()
+    volume = links.vol_car.to_numpy(float)
+    rows = []
+    for p in points.itertuples():
+        none = dict(
+            link_row=-1, dist_m=math.nan, angle_deg=math.nan, doubt="brak odcinka"
+        )
+        if p.dst not in BEARING or math.isnan(p.x2180):
+            rows.append(none)
+            continue
+        dist = _distance(links, p.x2180, p.y2180)
+        angle = np.abs((heading - BEARING[p.dst] + 180) % 360 - 180)
+        near = np.flatnonzero((dist <= MAX_DIST_M) & (angle <= MAX_ANGLE_DEG))
+        if not len(near):
+            rows.append(none)
+            continue
+        # 3 degrees weigh as much as 1 m, so a side street at the point does not beat the counted road
+        near = near[np.argsort(dist[near] + angle[near] / 3)]
+        i, doubt = near[0], []
+        if dist[i] > DOUBT_DIST_M:
+            doubt.append("daleko")
+        if angle[i] > DOUBT_ANGLE_DEG:
+            doubt.append("inny kierunek")
+        rivals = near[1:][dist[near[1:]] <= dist[i] + RIVAL_M]
+        lo, hi = (
+            np.minimum(volume[rivals], volume[i]),
+            np.maximum(volume[rivals], volume[i]),
+        )
+        if (hi > RIVAL_RATIO * np.maximum(lo, 1)).any():
+            doubt.append("inny odcinek obok")
+        rows.append(
+            dict(link_row=i, dist_m=dist[i], angle_deg=angle[i], doubt=", ".join(doubt))
+        )
+    return pd.concat([points.reset_index(drop=True), pd.DataFrame(rows)], axis=1)
+
+
+def compare(
+    targets: pd.DataFrame, links: pd.DataFrame, hourly: np.ndarray, scale: float
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(directions, hours): cars counted and simulated per direction, and per direction and hour.
+
+    `simulated` is empty for a direction without a link.
+    """
+    points = targets.drop_duplicates(KEY)[
+        [*KEY, "area", "x2180", "y2180", "lon", "lat"]
+    ]
+    m = match_points(points, links)
+    row = m.link_row.to_numpy()
+    m["link"] = [links.link.iloc[i] if i >= 0 else None for i in row]
+    h = targets.merge(m[[*KEY, "link_row"]], on=KEY).rename(
+        columns={"target_d": "counted"}
     )
+    found = h.link_row >= 0
+    h["simulated"] = np.nan
+    h.loc[found, "simulated"] = (
+        hourly[h.link_row[found], h.hour[found].astype(int)] * scale
+    )
+    h = h[[*KEY, "area", "hour", "counted", "simulated"]]
+    day = h.groupby(KEY).agg(
+        hours=("hour", "nunique"),
+        counted=("counted", "sum"),
+        simulated=("simulated", lambda v: v.sum(min_count=1)),
+    )
+    m = m.drop(columns="link_row").merge(day.reset_index(), on=KEY)
+    m["ratio"] = m.simulated / m.counted.where(m.counted > 0)
+    return m, h
 
 
-def count_metrics(run_dir: Path, point_links: Path, scale: float) -> Path:
-    """Write <run_dir>/calib/metrics_counts.csv in the COUNT_METRIC schema. Not implemented in v0."""
-    raise NotImplementedError("counts metrics are out of scope for v0")
+def by_area(directions: pd.DataFrame) -> pd.DataFrame:
+    """Total volumes per area over the matched directions, and the correlation between directions."""
+    rows = []
+    for area, d in directions.groupby("area"):
+        ok = d.dropna(subset=["simulated"])
+        counted = ok.counted.sum()
+        rows.append(
+            {
+                "area": area,
+                "points": d.point_id.nunique(),
+                "directions": len(d),
+                "matched": len(ok),
+                "doubtful": int((ok.doubt != "").sum()),
+                "counted": counted,
+                "simulated": ok.simulated.sum(),
+                "ratio": ok.simulated.sum() / counted if counted else math.nan,
+                "corr": ok.counted.corr(ok.simulated) if len(ok) > 2 else math.nan,
+            }
+        )
+    return pd.DataFrame(rows)

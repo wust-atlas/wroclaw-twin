@@ -24,9 +24,7 @@ MODE_SHARE_METRIC = [
     "n_trips",
 ]
 
-# Counts (stub, v0): not produced from model output yet.
 COUNT_TARGET = ["point_id", "direction", "hour", "target_d", "split"]
-COUNT_METRIC = ["point_id", "link_id", "hour", "simulated", "scale"]
 
 
 class SchemaError(ValueError):
