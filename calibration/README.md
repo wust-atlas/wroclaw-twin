@@ -78,8 +78,9 @@ uv run wroclaw-calib report <katalog_runu> [--sample 0.1] [--out <katalog>]
 cd <katalog_runu> && simwrapper here        # adres wypisze polecenie, domyślnie http://localhost:8050
 ```
 
-Raport porównuje jeden run z KBR i ma cztery zakładki: Werdykt, Udziały, Godziny, Odległości i czasy. Pliki trafiają
-do katalogu runu (`dashboard-calib-*.yaml`, `analysis/calib-report/`), a kolejne wywołanie je zastępuje.
+Raport porównuje jeden run z KBR i ma siedem zakładek: Werdykt, Udziały, Godziny, Punkty pomiarowe,
+Odległości i czasy, Popyt dla SUMO, Mapa. Pliki trafiają do katalogu runu (`dashboard-calib-*.yaml`,
+`analysis/calib-report/`), a kolejne wywołanie je zastępuje.
 
 > **Uwaga: raport zawiera niepublikowane dane pochodne z KBR**, więc nie trafia do gita ani poza projekt.
 > `simwrapper here` udostępnia katalog, w którym działa, **całej sieci lokalnej**, a nie tylko temu komputerowi.

@@ -1,7 +1,11 @@
-import pandas as pd
-import yaml
+import json
 
-from wroclaw_calib import simwrapper
+import pandas as pd
+import pytest
+import yaml
+from pyproj import Transformer
+
+from wroclaw_calib import simwrapper, traffic
 
 
 def panels(f):
@@ -25,7 +29,10 @@ def test_dashboards_name_only_files_and_columns_that_exist(report, tmp_path):
         "Werdykt",
         "Udziały",
         "Godziny",
+        "Punkty pomiarowe",
         "Odległości i czasy",
+        "Popyt dla SUMO",
+        "Mapa",
     ]
     for f in files:
         doc = yaml.safe_load(f.read_text())
@@ -81,3 +88,38 @@ def test_a_small_sample_is_flagged(report, tmp_path):
         return files[0].read_text(encoding="utf-8")
 
     assert "Mała próba" in text(0.01) and "Mała próba" not in text(0.1)
+
+
+def test_point_map_uses_the_metric_coordinates(report, tmp_path):
+    """lon and lat in counts.csv are rounded to about 1 km."""
+    simwrapper.write(report(), tmp_path)
+    f = json.loads(
+        (tmp_path / simwrapper.DATA / "counts" / "points.geojson").read_text()
+    )
+    lon, lat = f["features"][0]["geometry"]["coordinates"]
+    back = Transformer.from_crs(4326, 2180, always_xy=True).transform(lon, lat)
+    assert back == pytest.approx((360003.0, 361500.0), abs=0.2)
+
+
+def test_every_map_has_a_view_of_its_own(report, tmp_path):
+    """SimWrapper 4.9 leaves a map blank when plots share its view."""
+    maps = 0
+    for f in simwrapper.write(report(), tmp_path):
+        doc = yaml.safe_load(f.read_text())
+        views = [t["rows"] for t in doc.get("subtabs", [])] or [list(doc["layout"])]
+        assert sorted(sum(views, [])) == sorted(doc["layout"])
+        for rows in views:
+            types = [p["type"] for r in rows for p in doc["layout"][r]]
+            maps += types.count("map")
+            assert "map" not in types or not {"plotly", "csv"} & set(types), f.name
+    assert maps == 7
+
+
+def test_hexagon_size_is_read_back_from_count_and_density():
+    h = traffic.hexagons(pd.Series([0.0, 5000.0]), pd.Series([0.0, 0.0]), 10, 500)
+    assert simwrapper._hex_size(h) == pytest.approx(500)
+
+
+def test_without_counts_there_is_no_count_tab(targets, report, tmp_path):
+    (targets.parent / "counts.csv").unlink()
+    assert len(simwrapper.write(report(), tmp_path)) == 6
