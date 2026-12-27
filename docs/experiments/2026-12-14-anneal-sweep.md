@@ -65,6 +65,9 @@ Exploratory (decided after seeing the data), runs with bike ≤ 8% only:
 
 ## Still open
 
+*State of 2026-12-14. Taste variation has since been added without MATSim 2026.0 (`tasteVariation` module, off by
+default) and tried in [the experiments of 2026-12-22](2026-12-22-asc-rule-reliability.md), section E.*
+
 1. **Why bike jumps above about 7%.** Bike takes its share mostly from pt; walk barely moves. The likely
    cause is agents with nearly identical utility, which flip in blocks once the constant crosses a
    threshold. Not tested. Berlin's remedy (per-person pseudo-random error and taste variation) needs

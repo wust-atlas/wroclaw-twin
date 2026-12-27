@@ -51,5 +51,6 @@ stopped at the trial limit. 72 completed runs of about 530 s each, 4 in parallel
 - **The car constant is not well identified:** the passing chains end 0.24 apart.
 - **The tolerance for small shares is about the size of the seed scatter**, so passing bike is partly luck.
 - **The rule was changed several times during the session** and runs were resumed from the constants actually
-  run. The version in the package is the final one, so the trial counts above do not say how fast it
-  converges from scratch.
+  run, so the trial counts above do not say how fast it converges from scratch. That was tested on
+  [2026-12-22](2026-12-22-asc-rule-reliability.md); the rule in the package has changed again since then
+  (parity jump, section F there).

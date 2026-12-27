@@ -9,9 +9,10 @@ was shortened on 2026-12-28. The criteria and whether they were met did not chan
 
 ## Why
 
-The step rule (`wroclaw_calib.asc_rule.StepRule`) was changed several times on 2026-12-14 while it ran, on
-the same four chains it was then judged on. How it does from a fresh start is not known. The same session
-left two open points: the car constant ended 0.24 apart between chains, and nothing but mode shares was checked.
+The step rule (`wroclaw_calib.asc_rule.StepRule`) was changed several times on
+[2026-12-14](2026-12-14-asc-calibration.md) while it ran, on the same four chains it was then judged on. How it does
+from a fresh start is not known. The same session left two open points: the car constant ended 0.24 apart between
+chains, and nothing but mode shares was checked.
 
 ## A. How reliably does the frozen rule converge?
 
