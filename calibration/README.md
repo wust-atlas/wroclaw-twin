@@ -1,7 +1,7 @@
 # wroclaw-calib
 
 Cele z KBR 2024, ocena runów MATSim względem celów, kalibracja stałych środków transportu (ASC)
-i werdykt, do czego nadaje się run. Polecenia uruchamiamy z katalogu `calibration/`.
+i raport SimWrapper o jednym runie. Polecenia uruchamiamy z katalogu `calibration/`.
 
 ## Dane
 
@@ -30,7 +30,7 @@ uv run wroclaw-calib evaluate --workdir runs/ocena --seeds 3001 3002 3003 3004 \
 uv run wroclaw-calib validate <katalog_runu>...   # odległości i czasy podróży względem KBR
 uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd względem celów
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
-uv run wroclaw-calib report <katalog_runu>  # czy runowi można ufać i do czego
+uv run wroclaw-calib report <katalog_runu>  # raport SimWrapper o jednym runie
 ```
 
 Ustawienia są w `configs/calibration.yaml`, parametry scoringu podawane do jara w `configs/base_params.yaml`.
@@ -74,12 +74,17 @@ wolniej. Domyślne ustawienie to nadal 0.01.
 ## Raport o jednym runie
 
 ```bash
-uv run wroclaw-calib report <katalog_runu> [--sample 0.1]
+uv run wroclaw-calib report <katalog_runu> [--sample 0.1] [--out <katalog>]
+cd <katalog_runu> && simwrapper here        # adres wypisze polecenie, domyślnie http://localhost:8050
 ```
 
-Raport porównuje jeden run z KBR i wypisuje werdykty: udziały, godziny odjazdów, natężenia w punktach pomiarowych,
-odległości, czasy i gotowość popytu na auta dla SUMO. Wynik zawiera niepublikowane zestawienia z KBR, więc nie
-trafia do gita ani poza projekt.
+Raport porównuje jeden run z KBR i ma cztery zakładki: Werdykt, Udziały, Godziny, Odległości i czasy. Pliki trafiają
+do katalogu runu (`dashboard-calib-*.yaml`, `analysis/calib-report/`), a kolejne wywołanie je zastępuje.
+
+> **Uwaga: raport zawiera niepublikowane dane pochodne z KBR**, więc nie trafia do gita ani poza projekt.
+> `simwrapper here` udostępnia katalog, w którym działa, **całej sieci lokalnej**, a nie tylko temu komputerowi.
+> SimWrapper 4.9 nie ma opcji ograniczenia do localhost. Uruchamiaj go w zaufanej sieci albo z portem
+> zablokowanym w zaporze, i zatrzymaj po obejrzeniu (Ctrl-C).
 
 - **Werdykty** wynikają z reguł w sekcji `report` pliku `configs/calibration.yaml`. Granice dla godzin odjazdów
   (5% i 10%) są przyjęte umownie.
