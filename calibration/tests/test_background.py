@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+
 from wroclaw_calib import background as bg
 from wroclaw_calib import volumes
 
@@ -202,6 +203,28 @@ def test_left_out_points_come_from_every_area_and_repeat():
     assert (out == bg.split_points(d, 0.2, 1)).all()
 
 
+def test_draw_meets_the_total_of_every_hour():
+    trips = np.random.default_rng(1).random((500, 3))
+    pair, hour = bg.draw(trips.ravel(), 3, 0.1, np.random.default_rng(2))
+    assert np.abs(np.bincount(hour) - 0.1 * trips.sum(axis=0)).max() <= 1
+    # an unlikely pair is not drawn more often than it should be
+    assert np.bincount(pair).max() <= 3
+
+
+def test_written_plans_have_one_car_trip_each(net, tmp_path):
+    p = places(net, gate=True)
+    pairs = bg.seed_pattern(p, 1000)
+    out = tmp_path / "b.xml.gz"
+    j = np.array([pairs.index[pairs.type == t][0] for t in ("inside", "in")])
+    n = bg.write_plans(out, p, pairs, j, np.array([0, 1]), range(7, 9), net, np.random.default_rng(1), "EPSG:2180")  # fmt: skip
+    import gzip
+
+    text = gzip.open(out, "rt").read()
+    assert n == 2 and text.count('<leg mode="car">') == 2
+    assert text.count(">background<") == 2
+    assert 'link="ab"' in text and 'end_time="07:' in text and 'end_time="08:' in text
+
+
 def test_volume_table_and_band():
     def run(v):
         return pd.DataFrame(
@@ -287,6 +310,25 @@ def test_cost_of_a_metre_from_the_config(tmp_path):
     <param name="marginalUtilityOfTraveling_util_hr" value="0.0"/><param name="monetaryDistanceRate" value="-1.5E-4"/>
     <param name="marginalUtilityOfDistance_util_m" value="0.0"/></parameterset></parameterset></module></config>""")
     assert bg.seconds_per_metre(cfg) == pytest.approx(0.09)
+
+
+def test_background_cars_of_a_run_are_put_back_on_their_pairs(net, tmp_path):
+    import gzip
+
+    p = places(net, gate=True)
+    pairs = bg.seed_pattern(p, 1000)
+    with gzip.open(tmp_path / "output_persons.csv.gz", "wt") as f:
+        f.write("person;subpopulation;backgroundType\nbg_0;background;in\n")
+        f.write("bg_1;background;inside\nr;person;\n")
+    with gzip.open(tmp_path / "output_trips.csv.gz", "wt") as f:
+        f.write("person;dep_time;start_link;end_link;start_x;start_y;end_x;end_y\n")
+        f.write("bg_0;07:30:00;ab;cd;1000;0;3000;0\nbg_1;08:10:00;dc;ba;3000;0;0;0\n")
+        f.write("r;08:10:00;dc;ba;3000;0;0;0\n")
+    x = bg.trips_in_run(tmp_path, p, pairs, net, range(7, 9)).reshape(-1, 2)
+    assert x.sum() == 2
+    i = pairs.index[(pairs.type == "in") & (pairs.d == 1)][0]
+    j = pairs.index[(pairs.type == "inside") & (pairs.o == 1)][0]
+    assert x[i, 0] == 1 and x[j, 1] == 1
 
 
 def test_mix_by_hour_counts_the_trips_of_each_type():

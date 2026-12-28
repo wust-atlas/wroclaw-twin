@@ -76,6 +76,29 @@ network_speeds:
 volumes:
   hours: [6, 20]
 
+# `wroclaw-calib background`: extra cars fitted to the counts. EXPERIMENTAL, not accepted, off unless a run is given
+# backgroundDemand.plansFile. Everything here is a modelling choice.
+background:
+  centre_area: Ring 1
+  areas: [Kordon Wrocławia, Ring 1, Ring 2, Poza ringami]   # validation areas are refused anyway
+  hours: [5, 20]                                # hours with counts inside the city
+  base_hours: [9, 13]                           # profiles of counted cars and vans are relative to their mean here
+  anchor_share: 0.5                             # hours in which residents and visitors are below this share of the counted
+                                                # cars in every area set the level and the pattern of the background
+  through_share: 0.1                            # through traffic / cars at the cordon per direction, every hour. An assumption:
+                                                # the counts fit equally well with very different values
+  smooth: 10                                    # price of an hour-to-hour jump between the van and the car profile
+  cell_m: 620                                   # hexagon circumradius; about 1 km2
+  min_cell_share: 0.0005                        # cells with fewer of all activities are left out
+  saturated_share: 0.9                          # counted cars and vans / link capacity: from here the count is a lower bound
+  decay_m: [3000, 6000]                         # distance decay of trips inside the city; chosen on the left-out points
+  strength: [0.01, 0.1, 1, 10]                  # penalty for leaving the starting pattern; chosen on the left-out points
+  area_weight: 10                               # weight of the total per area and hour against that of a single count
+  left_out_share: 0.2
+  left_out_seed: 20261228
+  sampling_seed: 20261228
+  processes: 4                                  # fits at once; the result does not depend on it
+
 calibration:
   method: step_rule                             # step_rule (chains.py) or matsim_tools (calibrate.py)
   workdir: runs/asc-calibration                 # gitignored; one session per workdir, resumed when it exists

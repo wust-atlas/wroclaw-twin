@@ -33,6 +33,7 @@ uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
 uv run wroclaw-calib report <katalog_runu> [--low-run <katalog_runu>]  # raport SimWrapper o jednym runie
 uv run wroclaw-calib network                # sieć ze zmierzonymi prędkościami; wymagana przed calibrate i evaluate
 uv run wroclaw-calib volumes <katalog_runu>... [--out <katalog>]      # model / pomiar dla obszarów i godzin
+uv run wroclaw-calib background <katalog_runu> --out <katalog>        # auta tła dopasowane do pomiarów (eksperymentalne)
 ```
 
 Ustawienia są w `configs/calibration.yaml`, parametry scoringu podawane do jara w `configs/base_params.yaml`.
@@ -125,6 +126,41 @@ Do porównywania runów i seedów służą `evaluate`, `study` i pliki CSV sesji
 
 Starsza metoda, `ASCCalibrator` z matsim-tools (osobna poprawka dla każdego środka), jest dostępna przez
 `calibration.method: matsim_tools`.
+
+## Natężenia aut i auta tła
+
+Plany i sieć są tymczasowe, więc po każdej ich wymianie trzeba powtórzyć całość:
+
+1. `network` zapisuje kopię sieci (domyślnie tam, gdzie szuka jej `calibrate`), w której ulice z limitem do 70 km/h dostają prędkość z przejazdów KBR (zał. 3.11),
+   zależnie od odległości od centrum. Pomiary natężeń nie są tu używane. Plik wejściowy się nie zmienia.
+2. Run 10% na tej sieci z opłatą parkingową w centrum (`centreParking`, zob.
+   [`docs/matsim-uruchomienie.md`](../docs/matsim-uruchomienie.md)) i zapisem linkstats:
+   `--config:linkStats.writeLinkStatsInterval=100 --config:linkStats.averageLinkStatsOverIterations=1`,
+   w YAML `keep_iterations: true`.
+3. `background <run> --out <katalog>` porównuje ten run z pomiarami i zapisuje `background_plans.xml.gz` oraz tabele
+   dopasowania. Kolejny run bierze ten plik przez `--config:backgroundDemand.plansFile=<ścieżka>`.
+4. Auta tła spowalniają ruch, więc krok 3 powtarza się na nowym runie (jego dotychczasowe auta tła są zastępowane),
+   a stałe środków transportu sprawdza ponownie. Ocena: `volumes` na seedach, których nie użyto w dopasowaniu.
+
+**Auta tła są eksperymentalne i domyślnie wyłączone.** Żadna wersja nie została przyjęta; dalej rozwijana jest ta, którą robi
+polecenie `background`. Nie kalibruj stałych pod żaden ze scenariuszy szczytu.
+
+**Auta tła to statystyczne dopasowanie do pomiarów**, a nie popyt z badania: nie mówią, kto i po co jedzie. Punkty z ruchem
+bliskim przepustowości mierzą przepustowość, a nie popyt, więc są tylko dolną granicą. Ring 3 jest odłożony do
+walidacji i polecenie odmawia użycia go w dopasowaniu.
+
+Wielkość i skład tła mają zmieniać się w ciągu dnia wiarygodnie, dlatego:
+
+- poziom i rozkład w przestrzeni wynikają tylko z godzin, w których mieszkańcy i przyjezdni to mniej niż połowa zliczonych aut
+  (`anchor_share`);
+- przebieg w ciągu dnia mieści się między zliczonymi samochodami dostawczymi a osobowymi, a wjazdów jest tyle co wyjazdów;
+- udział przejazdów przez miasto (`through_share`) to **założenie**: pomiary nie pozwalają go ustalić.
+
+Jeśli sami mieszkańcy dają w szczycie tyle aut, ile zliczono, suma z tłem **przekroczy** pomiar. Ile z tego nadmiaru to wina
+planów, zależy od założenia: samochody dostawcze słabo mówią o tym, ile brakujących aut jeździ rano. Podawaj więc zakres, od
+samych mieszkańców i przyjezdnych do sumy z tłem, i pewny nadmiar stwierdzaj tylko z dolnej wartości.
+
+Pliki wynikowe pochodzą z danych KBR i nie trafiają do gita.
 
 ## Pochodzenie
 
