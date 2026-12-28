@@ -290,3 +290,20 @@ share, while cars fell on four of the five streets it compares (table 3.12). Tha
   correction from a run with a background of the same structure. Not done here, because nothing was tuned after the first run.
 - *Real:* counted cars leaving the city rise strongly from 13:00 to 14:00, those of residents and visitors only an hour later. A smooth background cannot
   fill this. That the plans start the way home too late is a hypothesis.
+
+### Closing the round (after the results, no new runs)
+
+Decided 2026-12-28:
+
+- Neither `bg5` nor the new background is accepted. The new fit is the one to develop; it is experimental and off by default.
+- The peaks stay open, as two named scenarios. **peak-low**: no background inside the city outside the anchor hours, the lower end above.
+  **peak-high**: the background at the lower edge of its profile, the upper end. In the report they are called `szczyt-niski` and `szczyt-wysoki`.
+  The constants are not recalibrated for either.
+- The window for building the SUMO handoff is **10 to 13**, where every area is usable and both scenarios are the same. It holds for area totals, not for single streets, and it does not make the demand ready.
+
+`wroclaw-calib report` now judges the volumes by these rules, per area and hour. With `--low-run` it takes peak-low from a separate run, as here.
+Averaged over seeds 5001-5003 it gives the same verdict as the table above in all 75 cells. Without `--low-run` the lower end comes from the same
+run, whose residents are slowed down by the background, so it is too low: Ring 1 at 6:00 and 7:00 then reads "depends" and not "not usable".
+
+A lead on the number of trips, found after the results: the growth since 2018 equals the growth of the population the survey is expanded to.
+It is described in the [brief](../matsim.md#lead-the-population-behind-the-survey). It is not tested.
