@@ -19,7 +19,7 @@ A static assignment is good for ranking causes and not for final volumes.
 | Candidate | Test | Finding |
 |---|---|---|
 | Wrong matches | ratios without doubtful matches; links used twice; counted flow against link capacity | small. A few matches are wrong (one-way streets, capacity far below the count), without a common direction |
-| Hours rebuilt from routes | compare with the hourly link volumes that MATSim writes itself | to be checked in the first run |
+| Hours rebuilt from routes | compare with the hourly link volumes that MATSim writes itself | small between the peaks and in most areas, larger around the morning peak at the cordon, where cars queue. Since then MATSim's own volumes are used whenever a run wrote them; `report` still rebuilds the hours |
 | Network speeds | measured drives from KBR annex 3.11 against the speed in the network on the same sections | **large in the centre.** The network lets cars drive at the speed limit everywhere. Measured daytime speeds fall far below the limit in the centre and are close to it at the edge of the city |
 | Routes through the centre | origin and destination of the cars on the Ring 1 count links | more than half of the morning traffic there neither starts nor ends in the centre |
 | Car trips to the centre | destination zones of residents' car trips, model against microdata | too many car trips end in the centre; trips by public transport do not. The model has no reason not to park there |
@@ -43,7 +43,8 @@ A static assignment is good for ranking causes and not for final volumes.
 - It is a **statistical fit to counts**. It does not say who drives or why, and it must not be read as survey-based demand.
 - Candidate trips: between cells of a 1 km hexagon grid (weight: number of activities of residents there, decreasing with distance), and between the
   cordon count points and the cells or each other. One agent makes one trip, with a random departure time within its hour.
-- Routes and the time to reach each count point come from the link travel times of the previous simulation.
+- Routes and the time to reach each count point come from the link travel times of the previous simulation. The path is the cheapest one by time
+  and distance, with the weights of the scoring. (The first fits used time alone, which put cars on longer and faster roads than the simulation did.)
 - The trips per pair and hour (5:00-20:59) are scaled to fit the residual (count minus simulated residents and visitors), with a penalty for moving
   away from the starting pattern. Where residents alone exceed the count the residual is negative, and B can only be zero there.
 - **Saturated hours:** where counted cars and vans reach 90% of the link capacity, the count is a lower bound. A model value
@@ -76,6 +77,42 @@ hours in which residents alone exceed the count, mean speeds and distances.
 
 If K2 fails in hours where residents alone already exceed the counts, B cannot repair it. That is then reported as a limit of the
 present plans and not tuned away.
+
+## Results
+
+Sample 10%. The final configuration is N + P + recalibrated constants + B. It was chosen on seeds 3001 and 3002 by a rule set before that run (shares within
+tolerance on the mean of both) and judged on the fresh seeds 4001-4003.
+
+| Criterion | Met? | |
+|---|---|---|
+| K1 shares | **yes** | every mode, on each of the three seeds |
+| K2 volumes by hour and area | **no, in one area** | cordon, Ring 2 and outside the rings pass. Ring 1 narrowly does not: too many cars in the morning and afternoon peak |
+| K3 Ring 3, held out | **yes** | |
+| K4 left-out points | **yes** | in every fit |
+| K5 no gridlock | **yes** | all car trips arrive |
+| K6 stability | **yes** | |
+
+What this means:
+
+- **Between the peaks the gap was missing demand.** Without B the same configuration has the same midday gap as before.
+- **The peak excess in the centre was partly ours.** Real speeds and a price for parking reduce it, but not enough. What remains comes from residents and visitors alone, is
+  spread over most Ring 1 points, and also appears when the survey's own trips are assigned. B cannot remove cars. By the rule above this is a limit of the
+  present plans and was not tuned away. A likely part of it is the concentration of reported departure times on full hours; not tested.
+- **Totals per area agree, single points do much less.** Many directions and hours do not reach GEH below 5. The result supports volumes by area
+  and hour, not flows on a given street.
+- **B is not a small correction:** it is a large part of all car traffic in the model. Nothing in the survey says who these drivers are. The fit
+  also absorbs every other error of the model, for instance trips that residents did not report.
+- Agreement at the calibration points is a result of the fit. Independent evidence is K3 and K4 only, and Ring 3 lies between areas that were fitted.
+- The charge was fixed by its rule before the last change of the constants. After it the share of car trips to the centre is again slightly above the survey's.
+
+Limits: temporary plans and network, three seeds, one count day per point, matches not checked by hand, no vans or lorries.
+
+### What did not work
+
+- **One slowdown for the whole network** instead of slower streets in the centre hardly moved the excess (static assignment only).
+- **A charge chosen by interpolation in one step.** It shifts the car constant, which shifts the trips to the centre back. It took four rounds.
+- **Paths by time alone** in the fit: the simulated cars missed the cordon points that the fit had counted on.
+- **Weak penalties** fit the used points better and the left-out points far worse, so they were rejected by the left-out points.
 
 ## T. Realistic pt and ride times (separate experiment)
 
