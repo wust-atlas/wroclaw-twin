@@ -10,6 +10,7 @@ import pandas as pd
 from . import scorer, traffic
 
 NAME = "background"
+TYPES = ("inside", "in", "out", "through")
 
 
 # ---------------------------------------------------------------- inputs
@@ -39,6 +40,26 @@ def counted_by_matsim(run_dir: Path, links: pd.DataFrame) -> np.ndarray | None:
 def geh(model, count):
     m, c = np.asarray(model, float), np.asarray(count, float)
     return np.sqrt(2 * (m - c) ** 2 / np.maximum(m + c, 1))
+
+
+def share_change(table: pd.DataFrame) -> float:
+    """Largest change of a type's share of the trips from one hour to the next. `table`: hour x type."""
+    return table.div(table.sum(axis=1), axis=0).diff().abs().max().max()
+
+
+def mix_by_hour(
+    legs: pd.DataFrame, persons: pd.DataFrame, scale: float
+) -> pd.DataFrame | None:
+    """hour x type: departures of the background cars of a run, full population. None if it has none."""
+    if "backgroundType" not in persons:
+        return None
+    mine = legs[legs.group == NAME]
+    if mine.empty:
+        return None
+    kind = persons.assign(person=persons.person.astype(str)).set_index("person").backgroundType  # fmt: skip
+    hour = (mine.dep_s // 3600).astype(int) % 24
+    t = pd.crosstab(hour, mine.person.map(kind)) * scale
+    return t.reindex(index=range(24), columns=list(TYPES), fill_value=0).rename_axis("hour")  # fmt: skip
 
 
 # ---------------------------------------------------------------- command

@@ -123,3 +123,48 @@ def test_hexagon_size_is_read_back_from_count_and_density():
 def test_without_counts_there_is_no_count_tab(targets, report, tmp_path):
     (targets.parent / "counts.csv").unlink()
     assert len(simwrapper.write(report(), tmp_path)) == 6
+
+
+def test_background_cars_are_shown_apart_from_visitors(report, tmp_path):
+    rep = report()
+    simwrapper.write(rep, tmp_path / "without")
+    text = "".join(p.read_text() for p in (tmp_path / "without").glob("*.yaml"))
+    assert "auta tła" not in text.lower()
+    assert "niezależne są wszystkie punkty" in " ".join(text.split())
+
+    rep.departures["background"] = 3.0
+    simwrapper.write(rep, tmp_path / "with")
+    text = "".join(p.read_text() for p in (tmp_path / "with").glob("*.yaml"))
+    assert "Auta tła" in text and "dopasowane do pomiarów" in text
+    flat = " ".join(text.split())
+    assert "tylko Ring 3 jest niezależnym sprawdzeniem" in flat
+    assert "niezależne są wszystkie punkty" not in flat
+    d = pd.read_csv(tmp_path / "with" / simwrapper.DATA / "sumo" / "departures.csv")
+    assert d.background.sum() == 72
+    assert d.visitors.sum() < 72
+
+
+def test_the_mix_of_the_background_is_shown_by_hour(report, tmp_path):
+    rep = report()
+    assert rep.background_mix is None
+    simwrapper.write(rep, tmp_path / "without")
+    assert not (tmp_path / "without" / simwrapper.DATA / "background").exists()
+
+    hours = pd.Index(range(24), name="hour")
+    mix = pd.DataFrame(0.0, hours, ["inside", "in", "out", "through"])
+    mix.loc[7] = [0, 0, 0, 100]
+    mix.loc[8] = [40, 30, 30, 0]
+    rep.background_mix = mix
+    out = tmp_path / "with"
+    files = simwrapper.write(rep, out)
+    share = pd.read_csv(out / simwrapper.DATA / "background" / "shares.csv")
+    assert share.set_index("hour").loc[8].to_dict() == {
+        "inside": 40,
+        "in": 30,
+        "out": 30,
+        "through": 0,
+    }
+    # empty hours are left out, and the jump from one kind to another is named
+    assert share.hour.tolist() == [7, 8]
+    text = " ".join("".join(f.read_text() for f in files).split())
+    assert "100,0 pp" in text and "Skład aut tła" in text

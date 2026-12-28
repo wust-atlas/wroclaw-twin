@@ -1,7 +1,13 @@
 import numpy as np
 import pandas as pd
 import pytest
+from wroclaw_calib import background as bg
 from wroclaw_calib import volumes
+
+
+def test_share_change_between_hours():
+    t = pd.DataFrame({"in": [50, 80], "out": [50, 20]}, index=[7, 8])
+    assert bg.share_change(t) == pytest.approx(0.3)
 
 
 def test_volume_table_and_band():
@@ -27,3 +33,19 @@ def test_geh_share_per_area():
         }
     )
     assert volumes.geh_share(h, [7]).to_dict() == {"A": 0.5}
+
+
+def test_mix_by_hour_counts_the_trips_of_each_type():
+    legs = pd.DataFrame(
+        {
+            "person": ["bg_0", "bg_1", "r"],
+            "dep_s": [7.5 * 3600, 8 * 3600, 7 * 3600],
+            "group": ["background", "background", "person"],
+        }
+    )
+    persons = pd.DataFrame({"person": ["bg_0", "bg_1", "r"]})
+    assert bg.mix_by_hour(legs, persons, 10) is None
+    persons["backgroundType"] = ["in", "through", None]
+    t = bg.mix_by_hour(legs, persons, 10)
+    assert t.loc[7].to_dict() == {"inside": 0, "in": 10, "out": 0, "through": 0}
+    assert t.loc[8, "through"] == 10 and t.to_numpy().sum() == 20

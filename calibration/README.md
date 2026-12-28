@@ -91,6 +91,9 @@ uv run wroclaw-calib report <katalog_runu> [--sample 0.1] [--out <katalog>]
 cd <katalog_runu> && simwrapper here        # adres wypisze polecenie, domyślnie http://localhost:8050
 ```
 
+Jeśli run ma auta tła, zakładka „Popyt dla SUMO” pokazuje ich skład w każdej godzinie (wewnątrz, wjazd, wyjazd, przejazd)
+i największy skok udziału między godzinami.
+
 Raport porównuje jeden run z KBR i ma siedem zakładek: Werdykt, Udziały, Godziny, Punkty pomiarowe,
 Odległości i czasy, Popyt dla SUMO, Mapa. Pliki trafiają do katalogu runu (`dashboard-calib-*.yaml`,
 `analysis/calib-report/`), a kolejne wywołanie je zastępuje.
