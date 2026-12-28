@@ -1,5 +1,5 @@
 # Instalacja jednorazowo, po sklonowaniu repo:
-#   uv run pre-commit install
+#   uv tool install pre-commit && pre-commit install
 #
 # nbstripout czyści outputy z notebooków przed commitem. Bez tego przy
 # kilkunastu osobach każdy notebook generuje konflikty w metadanych.

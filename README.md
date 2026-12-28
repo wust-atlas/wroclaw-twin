@@ -18,10 +18,15 @@ podstawą rozmowy z ZDiUM oraz rozdziału o danych w pracach dyplomowych.
 ```bash
 git clone https://github.com/wust-terrain/wroclaw-twin.git
 cd wroclaw-twin
-
-# uv: https://docs.astral.sh/uv/
-uvx pre-commit install
 ```
+
+**Po sklonowaniu, raz** (wymaga [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv tool install pre-commit && pre-commit install
+```
+
+Dopiero wtedy działa blokada, która nie wpuszcza plików z danymi do commita. Repo jest publiczne, więc nie pomijaj tego kroku.
 
 Model MATSim wymaga Javy 21. Mavena nie trzeba instalować (`./mvnw`). Pakiet kalibracji ma własne
 środowisko w `calibration/`.
