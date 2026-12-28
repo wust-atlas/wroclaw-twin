@@ -68,6 +68,10 @@ network_speeds:
   max_limit_kmh: 70                             # faster roads keep their speed
   min_drives: 15
 
+# `wroclaw-calib volumes`: hours that are judged against report.ratio_band.
+volumes:
+  hours: [6, 20]
+
 calibration:
   method: step_rule                             # step_rule (chains.py) or matsim_tools (calibrate.py)
   workdir: runs/asc-calibration                 # gitignored; one session per workdir, resumed when it exists
