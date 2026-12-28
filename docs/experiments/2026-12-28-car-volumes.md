@@ -1,6 +1,6 @@
 # Car volumes against the KBR 2024 counts: where the gap comes from and how far it can be closed (2026-12-28)
 
-Status: **running**. The criteria below were committed before the runs they judge. Later sections say when and why they were added.
+Status: **finished**. The criteria below were committed before the runs they judge. Later sections say when and why they were added.
 
 Figures derived from the KBR microdata, the KBR drive records, the counts and the run reports are not in this file. They are in
 `runs/car-volumes-2026-12-28/` on the machine that made the runs.
@@ -98,7 +98,9 @@ What this means:
 - **The peak excess in the centre was partly ours.** Real speeds and a price for parking reduce it, but not enough. The rest is spread over most Ring 1 points and
   also appears when the survey's own trips are assigned. In the morning residents and visitors alone exceed the band. In the
   afternoon they alone exceed the counts but stay just inside the band, and the few background cars that cross the ring then push it out. B cannot remove cars, so by the rule above this is a
-  limit of the present plans and was not tuned away. A likely part of it is the concentration of reported departure times on full hours; not tested.
+  limit of the present plans and was not tuned away. Two explanations were checked
+  afterwards. Departure times in the plans do not cluster on full hours. Simulated morning speeds on the measured sections agree with the drives; in the
+  afternoon the model is faster than the drives in the centre, but only a few sections were measured there. **The cause of the morning excess is unknown.**
 - **Totals per area agree, single points do much less.** Many directions and hours do not reach GEH below 5. The result supports volumes by area
   and hour, not flows on a given street.
 - **B is not a small correction:** it is a large part of all car traffic in the model. Nothing in the survey says who these drivers are. The fit
@@ -128,3 +130,17 @@ and the background cars stay as they are.
 - **T2:** mode shares within tolerance after recalibration.
 - **T3:** the share of trips in the wrong distance band rises by no more than 0.05 for any mode.
 - **T4:** the volumes still meet whatever K2 met before.
+
+### Results of T
+
+Constants recalibrated on seeds 3001 and 3002 in four rounds and interpolated between the last two. That last step was judged directly on seeds 4001-4003.
+
+| Criterion | Met? | |
+|---|---|---|
+| T1 durations | **no, narrowly, for ride** | pt is in the band, ride just below it: the durations per kilometre are right, but the model's ride trips are too short |
+| T2 shares | **yes** | every mode, on each of the three seeds |
+| T3 distance bands | **yes** | the largest rise is for pt |
+| T4 volumes | **yes** | the same areas pass and fail as before |
+
+Mean distances of car and pt move further away from KBR. Realistic times make short trips by pt and ride unattractive, and residents then take the car for them.
+`extraTravelTime` therefore stays off. The time model itself works and can be used once destinations are right.
