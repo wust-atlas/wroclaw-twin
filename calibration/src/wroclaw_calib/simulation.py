@@ -77,6 +77,27 @@ def params_with_constants(base_params: dict, constants: dict[str, float]) -> dic
     return params
 
 
+def network_path(s) -> Path | None:
+    """The network of `calibration.network`, or None for the one in the config XML. A missing file is an error."""
+    value = s["calibration"].get("network")
+    if not value:
+        return None
+    path = s.path(value).resolve()
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path} does not exist. Make it with: wroclaw-calib network"
+        )
+    return path
+
+
+def inputs(sim: "Simulator") -> dict:
+    """Input files of the runs with their hashes, for the session file."""
+    found = manifest.config_inputs(sim.config, sim.s.repo_root)
+    if sim.network:
+        found["network"] = manifest.file_entry(sim.network, sim.s.repo_root)
+    return found
+
+
 class Simulator:
     """Runs jobs in `workdir`: params/<run>.yaml, logs/<run>.log, runs/<run>/."""
 
@@ -87,7 +108,14 @@ class Simulator:
         self.base_params = yaml.safe_load(
             s.path(c["base_params"]).read_text(encoding="utf-8")
         )
-        self.args = [*str(c.get("args") or "").split(), *extra_args.split()]
+        self.network = network_path(s)
+        own = (
+            [f"--config:network.inputNetworkFile={self.network}"]
+            if self.network
+            else []
+        )
+        # later arguments win: --args can still name another network
+        self.args = [*own, *str(c.get("args") or "").split(), *extra_args.split()]
         self.jvm_args = str(c.get("jvm_args") or "").split()
         self.timeout_s = float(c.get("timeout_s", 3600))
         self.min_free_gb = float(c.get("min_free_disk_gb", 10))

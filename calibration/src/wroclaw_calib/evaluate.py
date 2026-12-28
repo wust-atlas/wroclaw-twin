@@ -16,7 +16,7 @@ from . import asc_rule, manifest
 from .asc_rule import MODES
 from .calibrate import target_dict
 from .chains import Session
-from .simulation import Job, Result, Simulator, run_all
+from .simulation import Job, Result, Simulator, inputs, run_all
 
 # two-sided 95 % quantiles of Student's t for 1..15 degrees of freedom
 T95 = (
@@ -110,7 +110,7 @@ def run(
         session.open(
             {
                 "config": manifest.file_entry(sim.config, s.repo_root),
-                "inputs": manifest.config_inputs(sim.config, s.repo_root),
+                "inputs": inputs(sim),
                 "base_params": manifest.file_entry(
                     s.path(c["base_params"]), s.repo_root
                 ),

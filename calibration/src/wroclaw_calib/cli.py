@@ -74,6 +74,14 @@ def main(argv=None):
     v.add_argument("--out", help="folder for the tables (default: only print)")
     v.add_argument("runs", nargs="+", help="run directories; their trips are pooled")
     sub.add_parser("study", help="print the trials of calibration.workdir as a table")
+    n = sub.add_parser(
+        "network", help="copy of the network with free speeds from measured KBR drives"
+    )
+    n.add_argument("--source", default="data/matsim/network.xml.gz")
+    n.add_argument(
+        "--out",
+        help="new network file (default: calibration.network, the one that calibration uses)",
+    )
     a = ap.parse_args(argv)
     s = settings.load(a.config)
     if a.cmd == "targets":
@@ -151,6 +159,13 @@ def main(argv=None):
 
         for name, table in validate(a.runs, s, a.out).items():
             print(f"\n{name}\n{table.to_string(index=False)}")
+    elif a.cmd == "network":
+        from .speeds import build
+
+        out = a.out or s["calibration"].get("network")
+        if not out:
+            raise SystemExit("calibration.network is empty: give --out")
+        print(build(s, s.path(a.source), s.path(out)).round(3).to_string(index=False))
     elif a.cmd == "study":
         trajectory = s.path(s["calibration"]["workdir"]) / "trajectory.csv"
         if s["calibration"]["method"] == "step_rule":
