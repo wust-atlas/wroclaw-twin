@@ -49,8 +49,11 @@ A static assignment is good for ranking causes and not for final volumes.
 - **Saturated hours:** where counted cars and vans reach 90% of the link capacity, the count is a lower bound. A model value
   above it costs nothing.
 - **Ring 3 is not used** in the fit, in the choice of any parameter, or in the decision when to stop.
-- 20% of the other count points, drawn once with a fixed seed and stratified by area, are left out to choose the strength of the penalty. The final fit uses all
+- 20% of the other count points, drawn once with a fixed seed and stratified by area, are left out to choose the strength of the penalty and the distance decay (two values). The final fit uses all
   calibration points.
+- Count points with a doubtful match are left out of the fit but stay in K2.
+- When a run with B is fitted again, the difference between the volumes of B in the simulation and in the fit is added to the
+  residual, because simulated cars do not all take the shortest path.
 
 ## Criteria
 
