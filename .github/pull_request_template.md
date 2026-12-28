@@ -23,14 +23,6 @@
 
 <!-- Only if the MATSim part changes. One line: what this PR updates in docs/matsim.md, or "no change needed". -->
 
-## Data and notebooks
-
-<!-- Only if the PR adds or changes a notebook or a file in docs/dane/. -->
-
-- [ ] The notebook runs top to bottom on a clean kernel, without absolute paths
-- [ ] `docs/dane/<zbior>.md` is up to date, including "Czego w tych danych NIE ma"
-- [ ] Every claim in it has a source (file + column, or report page)
-
 ## Always
 
 - [ ] No raw data and no unpublished figures derived from KBR microdata in the files, the commits or this description
