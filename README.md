@@ -34,7 +34,7 @@ Model MATSim wymaga Javy 21. Mavena nie trzeba instalować (`./mvnw`). Pakiet ka
 ## Gdzie leżą dane
 
 **Nie w repozytorium.** Surowe dane są na wspólnym dysku, ścieżkę podajesz raz w `.env`.
-Powody: rozmiar plików oraz nieustalony status prawny części zbiorów (patrz issue o licencjach).
+Powody: rozmiar plików oraz nieustalony status prawny części zbiorów.
 
 Struktura na dysku:
 
@@ -47,17 +47,17 @@ Struktura na dysku:
 ## Struktura repo
 
 ```
-.github/ISSUE_TEMPLATE/   szablony zadań
+.github/                  szablon PR
 config/                   konfiguracja uruchomienia MATSim
 src/main/java/            punkt wejścia scenariusza MATSim
 calibration/              pakiet wroclaw-calib (cele KBR, ocena runów, kalibracja), testy
-docs/                     instrukcje, opisy danych (docs/dane/), decyzje (docs/decyzje/)
+docs/                     instrukcje, stan prac MATSim (docs/matsim.md), decyzje (docs/decisions.md), eksperymenty, opisy danych (docs/dane/)
 data/                     tylko lokalnie, poza gitem (patrz data/README.md)
 ```
 
 ## Zasady, które faktycznie egzekwujemy
 
-1. **Jedno issue = jeden zbiór = jeden właściciel + jeden reviewer.**
+1. **Jeden zbiór = jeden właściciel.**
 2. **Surowe dane nie wchodzą do gita.** `check-added-large-files` w pre-commit tego pilnuje.
 3. **Notebooki commitujemy bez outputów** — `nbstripout` robi to automatycznie.
 4. **Każde twierdzenie w `docs/dane/*.md` ma odsyłacz** (plik + kolumna albo strona raportu).
