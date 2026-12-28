@@ -46,7 +46,7 @@ Struktura na dysku:
 config/                   konfiguracja uruchomienia MATSim
 src/main/java/            punkt wejścia scenariusza MATSim
 calibration/              pakiet wroclaw-calib (cele KBR, ocena runów, kalibracja), testy
-docs/                     instrukcje, opisy danych (docs/dane/), decyzje (docs/decyzje/)
+docs/                     instrukcje, stan prac MATSim (docs/matsim.md), eksperymenty, opisy danych (docs/dane/)
 data/                     tylko lokalnie, poza gitem (patrz data/README.md)
 ```
 
