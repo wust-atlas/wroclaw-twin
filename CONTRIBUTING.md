@@ -31,6 +31,12 @@ docs/<krotki-opis>
 
 PR linkuje issue przez `Closes #N`. Review to ~20 minut czytania — reviewer nie dopisuje kodu.
 
+## Brief MATSim
+
+[`docs/matsim.md`](docs/matsim.md) opisuje aktualny stan części MATSim: decyzje, ustalenia i ich pewność, ryzyka, następne kroki.
+PR, który zmienia którąś z tych rzeczy, poprawia brief **w tym samym PR** razem z datą na górze. Pozostałe PR go nie ruszają.
+Zasady wpisów są na końcu briefu.
+
 ## Notebooki
 
 Nazwa: `NN_temat_inicjaly.ipynb`, np. `03_gps_predkosci_dk.ipynb`.
