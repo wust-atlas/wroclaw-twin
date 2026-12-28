@@ -2,8 +2,8 @@
 
 Cyfrowy bliźniak ruchu we Wrocławiu. Repozytorium zawiera dwie rzeczy:
 
-- **model MATSim** (próba 1% i kalibracja do KBR 2024): [`docs/matsim-uruchomienie.md`](docs/matsim-uruchomienie.md)
-  i [`calibration/README.md`](calibration/README.md);
+- **model MATSim** (próba 1% i kalibracja do KBR 2024): stan prac w [`docs/matsim.md`](docs/matsim.md), uruchomienie
+  w [`docs/matsim-uruchomienie.md`](docs/matsim-uruchomienie.md), kalibracja w [`calibration/README.md`](calibration/README.md);
 - **rozpoznanie danych** KBR na potrzeby modelu sieci drogowej w SUMO: **czym dysponujemy, co to właściwie
   zawiera i czego w tym nie ma** (opisane niżej).
 
