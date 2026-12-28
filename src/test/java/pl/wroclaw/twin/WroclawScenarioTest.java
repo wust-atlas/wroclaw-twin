@@ -168,6 +168,114 @@ class WroclawScenarioTest {
 		assertEquals(-1.5, parameters.getScoringParameters(visitor).modeParams.get("bike").constant, 1e-9);
 	}
 
+	private List<String> run(Scenario scenario) {
+		List<String> events = new ArrayList<>();
+		new WroclawScenario().prepareScenario(scenario);
+		Controler controler = new Controler(scenario);
+		new WroclawScenario().prepareControler(controler);
+		controler.addOverridingModule(new AbstractModule() {
+			@Override
+			public void install() {
+				addEventHandlerBinding().toInstance((BasicEventHandler) e -> events.add(e.toString()));
+			}
+		});
+		controler.run();
+		return events;
+	}
+
+	private static long count(List<String> events, String part) {
+		return events.stream().filter(e -> e.contains(part)).count();
+	}
+
+	@Test
+	void centreParkingChargesCarArrivalsInTheCircleButNotAtHome() {
+		Scenario atWork = scenario("parkingWork", 0);
+		atWork.getConfig().controller().setLastIteration(0);
+		CentreParkingConfigGroup parking = ConfigUtils.addOrGetModule(atWork.getConfig(), CentreParkingConfigGroup.class);
+		parking.cost = 2;
+		parking.centreX = 3750;
+		parking.radius = 300;
+		List<String> events = run(atWork);
+		assertEquals(60, count(events, "type=\"personMoney\""));
+		assertEquals(60, count(events, "amount=\"-2.0\""));
+
+		Scenario atHome = scenario("parkingHome", 0);
+		atHome.getConfig().controller().setLastIteration(0);
+		parking = ConfigUtils.addOrGetModule(atHome.getConfig(), CentreParkingConfigGroup.class);
+		parking.cost = 2;
+		parking.centreX = 250;
+		parking.radius = 300;
+		assertEquals(0, count(run(atHome), "type=\"personMoney\""));
+	}
+
+	@Test
+	void backgroundCarsAreAddedFromTheFileAndStayCars() {
+		Scenario extra = scenario("extra", 0);
+		Person car = extra.getPopulation().getFactory().createPerson(Id.createPersonId("bg_1"));
+		PopulationUtils.putSubpopulation(car, "background");
+		PopulationFactory f = extra.getPopulation().getFactory();
+		Plan plan = f.createPlan();
+		plan.addActivity(activity(f, "background", "a_b", 7 * 3600));
+		plan.addLeg(f.createLeg("car"));
+		plan.addActivity(activity(f, "background", "c_d", Double.NaN));
+		car.addPlan(plan);
+		var file = PopulationUtils.createPopulation(extra.getConfig());
+		file.addPerson(car);
+		String path = out.resolve("background.xml.gz").toString();
+		PopulationUtils.writePopulation(file, path);
+
+		Scenario scenario = scenario("background", 0);
+		ConfigUtils.addOrGetModule(scenario.getConfig(), BackgroundDemandConfigGroup.class).plansFile = path;
+		List<String> events = run(scenario);
+		assertEquals(61, scenario.getPopulation().getPersons().size());
+		// one trip in each of the 5 iterations
+		assertEquals(5, events.stream()
+				.filter(e -> e.contains("type=\"departure\"") && e.contains("person=\"bg_1\"") && e.contains("legMode=\"car\""))
+				.count());
+	}
+
+	@Test
+	void extraTravelTimeIsAddedToATeleportedTrip() {
+		double[] seconds = new double[2];
+		for (int i = 0; i < 2; i++) {
+			Scenario scenario = scenario("extraTime" + i, 0);
+			scenario.getConfig().controller().setLastIteration(0);
+			for (String mode : List.of("walk", "bike", "pt")) { // the first one set removes the defaults
+				scenario.getConfig().routing().setTeleportedModeSpeed(mode, 5.0);
+			}
+			for (Person person : scenario.getPopulation().getPersons().values()) {
+				for (var element : person.getSelectedPlan().getPlanElements()) {
+					if (element instanceof org.matsim.api.core.v01.population.Leg leg) {
+						leg.setMode("pt");
+						org.matsim.core.router.TripStructureUtils.setRoutingMode(leg, "pt");
+					}
+				}
+			}
+			ConfigUtils.addOrGetModule(scenario.getConfig(), ExtraTravelTimeConfigGroup.class).minutes = i == 0 ? "" : "pt:20";
+			run(scenario);
+			var leg = (org.matsim.api.core.v01.population.Leg) scenario.getPopulation().getPersons()
+					.get(Id.createPersonId("p1")).getSelectedPlan().getPlanElements().get(1);
+			seconds[i] = leg.getTravelTime().seconds();
+		}
+		assertEquals(seconds[0] + 1200, seconds[1], 1);
+	}
+
+	@Test
+	void extraTravelTimeRefusesNonsense() {
+		ExtraTravelTimeConfigGroup extra = new ExtraTravelTimeConfigGroup();
+		extra.minutes = "pt=20";
+		assertThrows(IllegalArgumentException.class, extra::seconds);
+	}
+
+	@Test
+	void withoutSettingsNothingIsAddedOrCharged() {
+		Scenario scenario = scenario("off", 0);
+		List<String> events = run(scenario);
+		assertEquals(60, scenario.getPopulation().getPersons().size());
+		assertEquals(0, count(events, "type=\"personMoney\""));
+		assertEquals(events("reference", 0, false), events);
+	}
+
 	@Test
 	void negativeSigmaIsRefused() {
 		Controler controler = new Controler(scenario("negative", -1));

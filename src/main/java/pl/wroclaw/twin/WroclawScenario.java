@@ -8,7 +8,9 @@
 package pl.wroclaw.twin;
 
 import java.util.List;
+import java.util.Map;
 
+import org.matsim.api.core.v01.Scenario;
 import org.matsim.application.MATSimApplication;
 import org.matsim.core.config.Config;
 import org.matsim.core.config.ConfigGroup;
@@ -54,7 +56,8 @@ public class WroclawScenario extends MATSimApplication {
 
 	@Override
 	protected List<ConfigGroup> getCustomModules() {
-		return List.of(new TasteVariationConfigGroup());
+		return List.of(new TasteVariationConfigGroup(), new CentreParkingConfigGroup(), new BackgroundDemandConfigGroup(),
+				new ExtraTravelTimeConfigGroup());
 	}
 
 	@Override
@@ -70,6 +73,11 @@ public class WroclawScenario extends MATSimApplication {
 	}
 
 	@Override
+	protected void prepareScenario(Scenario scenario) {
+		BackgroundDemand.addTo(scenario, ConfigUtils.addOrGetModule(scenario.getConfig(), BackgroundDemandConfigGroup.class));
+	}
+
+	@Override
 	protected void prepareControler(Controler controler) {
 		TasteVariationConfigGroup taste =
 				ConfigUtils.addOrGetModule(controler.getConfig(), TasteVariationConfigGroup.class);
@@ -81,6 +89,25 @@ public class WroclawScenario extends MATSimApplication {
 				@Override
 				public void install() {
 					bind(ScoringParametersForPerson.class).to(TasteVariationScoringParameters.class).in(Singleton.class);
+				}
+			});
+		}
+		Map<String, Double> extraTime =
+				ConfigUtils.addOrGetModule(controler.getConfig(), ExtraTravelTimeConfigGroup.class).seconds();
+		if (!extraTime.isEmpty()) {
+			controler.addOverridingModule(new AbstractModule() {
+				@Override
+				public void install() {
+					extraTime.forEach((mode, seconds) ->
+							addRoutingModuleBinding(mode).toProvider(new ExtraTravelTimeRouting(mode, seconds)));
+				}
+			});
+		}
+		if (ConfigUtils.addOrGetModule(controler.getConfig(), CentreParkingConfigGroup.class).cost != 0) {
+			controler.addOverridingModule(new AbstractModule() {
+				@Override
+				public void install() {
+					addEventHandlerBinding().to(CentreParkingCharge.class).in(Singleton.class);
 				}
 			});
 		}
