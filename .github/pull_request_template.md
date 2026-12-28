@@ -2,7 +2,7 @@
 
 ## What and why
 
-<!-- 2-4 sentences: what behaves differently after this PR and why. "Closes #N" if there is an issue. -->
+<!-- 2-4 sentences: what behaves differently after this PR and why. -->
 
 ## Where to look
 

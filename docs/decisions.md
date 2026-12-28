@@ -1,5 +1,11 @@
 # Decisions
 
+Choices that will have to be defended before the supervisor or a reviewer. Decisions inside the MATSim part are in the
+[project brief](matsim.md#decisions).
+
+Add an entry in the PR that makes the decision; new numbers continue from D14. Fields: date, status,
+decision, rationale, alternatives. Do not delete old entries: mark them SUPERSEDED.
+
 Status values: DECIDED, PROPOSED, OPEN, PROVISIONAL, and SUPERSEDED (the decision is kept as history; the entry names the decision that replaces it).
 
 Entries superseded on 2026-11-12 were condensed. D1-D13 were written on a branch that is not on `main`: branches, reports, scripts and data files they name are not in this repository.

@@ -3,7 +3,7 @@
 ## Rytm
 
 - Blok pracy = 2 tygodnie, odpowiada milestone na GitHubie.
-- Jedno spotkanie na blok, 30 minut, status pisemny w issue **przed** spotkaniem.
+- Jedno spotkanie na blok, 30 minut, status pisemny **przed** spotkaniem.
 - Na spotkaniu każdy właściciel mówi jedno z trzech:
   *zrobione* / *w toku, brakuje mi X* / *nie tknąłem, oddaję zadanie*.
   Trzecia opcja jest w pełni w porządku. Milczenie przez dwa tygodnie nie jest.
@@ -32,13 +32,13 @@ docs/<short-name>
 Nearly all code here is written with AI, so a reviewer gets the code and the evidence for it, and reviews both.
 The [PR template](.github/pull_request_template.md) asks for what they need:
 
-- **what and why**, with `Closes #N` if there is an issue;
+- **what and why**;
 - **where to look**: what to read first, what is risky, what can be skipped;
 - **verification**: what was actually run and what came out, and what was not checked;
 - **left out**: what the PR deliberately does not do.
 
 The author answers for the description as well as for the code: do not list a check that nobody ran.
-A review is about 20 minutes of reading; the reviewer does not add code.
+Review is not required to merge. When there is one, it is about 20 minutes of reading; the reviewer does not add code.
 
 ## Brief MATSim
 
@@ -63,7 +63,8 @@ Sekcja **„Czego w tych danych NIE ma"** jest obowiązkowa — to z niej powsta
 
 ## Decisions
 
-A choice that will have to be defended before the supervisor or a reviewer gets an issue from the template
-"Decyzja do podjęcia", for example: do we calibrate demand to KBR 2018 or 2024?
-Decisions about the MATSim part are recorded in the table in [`docs/matsim.md`](docs/matsim.md#decisions).
-Other decisions stay in their issue; there is no separate directory for them yet.
+A choice that will have to be defended before the supervisor or a reviewer is written down in the docs, for example:
+do we calibrate demand to KBR 2018 or 2024?
+
+- MATSim part: the table in [`docs/matsim.md`](docs/matsim.md#decisions).
+- Everything else: [`docs/decisions.md`](docs/decisions.md).
