@@ -1,7 +1,7 @@
 # wroclaw-calib
 
 Cele z KBR 2024, ocena runów MATSim względem celów, kalibracja stałych środków transportu (ASC)
-i raport SimWrapper. Polecenia uruchamiamy z katalogu `calibration/`.
+i werdykt, do czego nadaje się run. Polecenia uruchamiamy z katalogu `calibration/`.
 
 ## Dane
 
@@ -30,7 +30,7 @@ uv run wroclaw-calib evaluate --workdir runs/ocena --seeds 3001 3002 3003 3004 \
 uv run wroclaw-calib validate <katalog_runu>...   # odległości i czasy podróży względem KBR
 uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd względem celów
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
-uv run wroclaw-calib report <katalog>...    # dashboardy SimWrapper; podgląd: simwrapper here
+uv run wroclaw-calib report <katalog_runu>  # czy runowi można ufać i do czego
 ```
 
 Ustawienia są w `configs/calibration.yaml`, parametry scoringu podawane do jara w `configs/base_params.yaml`.
@@ -70,6 +70,27 @@ a ponowne wywołanie powtarza tylko nieudane runy.
 
 Stałe skalibrowane na próbie 1% przy `flowCapacityFactor` 0.01 nie przenoszą się na 10%: w małej próbie auta jadą
 wolniej. Domyślne ustawienie to nadal 0.01.
+
+## Raport o jednym runie
+
+```bash
+uv run wroclaw-calib report <katalog_runu> [--sample 0.1]
+```
+
+Raport porównuje jeden run z KBR i wypisuje werdykty: udziały, godziny odjazdów, natężenia w punktach pomiarowych,
+odległości, czasy i gotowość popytu na auta dla SUMO. Wynik zawiera niepublikowane zestawienia z KBR, więc nie
+trafia do gita ani poza projekt.
+
+- **Werdykty** wynikają z reguł w sekcji `report` pliku `configs/calibration.yaml`. Granice dla godzin odjazdów
+  (5% i 10%) są przyjęte umownie.
+- **Przeliczenie na populację** bierze próbę z nazwy pliku planów (`plans_10pct`) albo z `--sample`. Nie bierze jej
+  z `flowCapacityFactor`, bo ten bywa dostrajany osobno.
+- **Natężenia godzinowe** są odtworzone z tras i czasów przejazdu, bo runy kalibracyjne nie zapisują zdarzeń.
+  Sumy dobowe zgadzają się z `output_links`.
+- **Punkty pomiarowe** są przypisane do odcinków automatycznie, po odległości i kierunku. Nikt nie sprawdził tego
+  ręcznie, a wątpliwe dopasowania są oznaczone.
+
+Do porównywania runów i seedów służą `evaluate`, `study` i pliki CSV sesji.
 
 Starsza metoda, `ASCCalibrator` z matsim-tools (osobna poprawka dla każdego środka), jest dostępna przez
 `calibration.method: matsim_tools`.

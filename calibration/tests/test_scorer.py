@@ -1,9 +1,10 @@
+import gzip
 import json
 
 import pandas as pd
 import pytest
 
-from conftest import write_run
+from conftest import TRIPS, write_run
 from wroclaw_calib import schema, scorer
 
 S = {
@@ -120,3 +121,31 @@ def test_score_writes_metrics_and_loss(run_dir, tmp_path):
     )
     assert res["diff_pp"]["walk"] == pytest.approx(100 * (3 / 7 - 0.4), abs=1e-4)
     assert res["population"] == "residents" and res["target"] == str(tp)
+
+
+def add_iteration(run_dir, it: int, trips: str = TRIPS):
+    d = run_dir / "ITERS" / f"it.{it}"
+    d.mkdir(parents=True, exist_ok=True)
+    with gzip.open(d / f"{it}.trips.csv.gz", "wt") as f:
+        f.write(trips)
+
+
+def test_iteration_shares_read_like_final(run_dir):
+    add_iteration(run_dir, 3)
+    it = scorer.iteration_mode_shares(run_dir, S).set_index("mode_group").share
+    final = scorer.mode_share_metrics(run_dir, S).set_index("mode_group").share
+    pd.testing.assert_series_equal(it, final)
+
+
+def test_iteration_shares_follow_each_file(run_dir):
+    add_iteration(
+        run_dir,
+        0,
+        TRIPS.replace("r1;2;r1_2;5000;4000;car;car", "r1;2;r1_2;5000;4000;walk;walk"),
+    )
+    add_iteration(run_dir, 3)
+    df = scorer.iteration_mode_shares(run_dir, S).pivot(
+        index="iteration", columns="mode_group", values="share"
+    )
+    assert list(df.index) == [0, 3]
+    assert df.loc[0, "car"] == 0 and abs(df.loc[3, "car"] - 1 / 7) < 1e-12

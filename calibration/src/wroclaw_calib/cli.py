@@ -33,21 +33,13 @@ def main(argv=None):
     b.add_argument("--out", required=True)
     b.add_argument("runs", nargs="+", help="label=run_dir")
     r = sub.add_parser(
-        "report",
-        help="SimWrapper run report (dashboard-calib-*.yaml) for runs, sessions or a calibration workdir",
+        "report", help="what one run can be used for: verdicts against KBR 2024"
     )
+    r.add_argument("run_dir")
     r.add_argument(
-        "paths",
-        nargs="+",
-        help="run dirs, session dirs (with runs/) or calibration workdirs (with calib.db)",
-    )
-    r.add_argument(
-        "--out", help="folder for the dashboards (default: the single path given)"
-    )
-    r.add_argument(
-        "--network-run",
-        default="best",
-        help="run id for the network tab (default: lowest sum of absolute errors; 'none' to skip)",
+        "--sample",
+        type=float,
+        help="sample of the population, e.g. 0.1 (default: from the plans file name, plans_10pct)",
     )
     c = sub.add_parser(
         "calibrate",
@@ -111,27 +103,17 @@ def main(argv=None):
     elif a.cmd == "report":
         import sys
 
-        from . import runreport, simwrapper
+        from . import runreport
 
-        if not a.out and len(a.paths) != 1:
-            ap.error("report: --out is required with several paths")
-        out = a.out or a.paths[0]
         rep = runreport.build(
-            a.paths, s, target_path(s), progress=lambda m: print(m, file=sys.stderr)
+            a.run_dir,
+            s,
+            target_path(s),
+            a.sample,
+            progress=lambda m: print(m, file=sys.stderr),
         )
-        net = None if a.network_run == "none" else a.network_run
-        files = simwrapper.write(
-            rep,
-            out,
-            cmd="wroclaw-calib report " + " ".join(sys.argv[2:]),
-            network_run=net,
-        )
-        print(
-            f"{len(rep.summary)} runs, {len(rep.skipped)} skipped; wrote {len(files)} dashboards to {out}"
-        )
-        print(
-            f"view: cd {out} && simwrapper here   (then open the printed localhost URL)"
-        )
+        for v in rep.verdicts:
+            print(f"{v.status}: {v.aspect} ({v.result})")
     elif a.cmd == "calibrate":
         if s["calibration"]["method"] == "matsim_tools":
             from .calibrate import run

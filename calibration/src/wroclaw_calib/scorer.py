@@ -100,18 +100,14 @@ def read_trips(
     s,
     residents_only: bool = True,
     trips_file: Path | None = None,
-    modes_only: bool = True,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(trips, persons) as matsim.calibration.analysis reads them, with the settings' filters.
-
-    `modes_only=False` keeps trips of every main_mode (e.g. for a visitor summary).
-    """
+    """(trips, persons) as matsim.calibration.analysis reads them, with the settings' filters."""
     from matsim.calibration.analysis import read_trips_and_persons
 
     tp, tt = transforms.from_settings(s, residents_only)
     with library_view(Path(run_dir), trips_file) as view:
         return read_trips_and_persons(
-            str(view), transform_persons=tp, transform_trips=tt if modes_only else None
+            str(view), transform_persons=tp, transform_trips=tt
         )
 
 
