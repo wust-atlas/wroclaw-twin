@@ -16,10 +16,30 @@ repos:
         args: [--fix]
       - id: ruff-format
 
+  # The repository is public: a commit with data cannot be taken back. Works also after `git add -f`.
+  # To allow a file, add its exact path to `exclude` in a PR that says why it may be public.
+  - repo: local
+    hooks:
+      - id: no-data-files
+        name: no data files in git
+        language: fail
+        entry: Data files do not go to git (public repository). Allowlist and rules are in .pre-commit-config.yaml.
+        files: |
+          (?ix)(
+            ^(calibration/)?(data|runs|output)/ |
+            \.(csv|tsv|xls|xlsx|xlsm|xlsb|ods|mdb|accdb|parquet|feather|arrow|pkl|pickle|npy|npz|rds|sav|dta)$ |
+            \.(shp|shx|dbf|prj|cpg|gpkg|geojson|gdb|kml|kmz|osm|pbf|sqlite|sqlite3|db|duckdb)$ |
+            \.(zip|7z|rar|tar|gz|tgz|bz2|xz|zst)$
+          )
+        exclude: |
+          (?x)^(
+            data/README\.md
+          )$
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:
       - id: check-added-large-files
-        args: [--maxkb=2000]
+        args: [--maxkb=500]
       - id: end-of-file-fixer
       - id: trailing-whitespace
