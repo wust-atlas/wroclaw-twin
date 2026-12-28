@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from . import manifest, verdict
+from . import background, manifest, verdict
 from .runreport import Report
 
 DATA = "analysis/calib-report"
@@ -35,6 +35,13 @@ COLORS = [
     "#ec4647",
 ]
 MODEL, VISITORS, KBR = "#257de0", "#9cc7f5", "#8a8a8a"
+EXTRA = "#e8a33d"  # background cars
+BACKGROUND_TYPES = {  # column of Report.background_mix -> label, colour
+    "inside": ("wewnątrz miasta", "#e8a33d"),
+    "in": ("wjazd do miasta", "#2a7f9e"),
+    "out": ("wyjazd z miasta", "#8a5a9e"),
+    "through": ("przejazd przez miasto", "#6b6b6b"),
+}
 GREY = "#666666"
 ICON = {
     verdict.OK: "✅",
@@ -549,7 +556,12 @@ def _counts_tab(rep: Report, w: Writer) -> tuple | None:
         f"Porównanie z pomiarami ruchu KBR: tylko **auta osobowe**, tylko godziny, w których liczono. "
         f"Dopasowano {len(ok)} z {len(d)} kierunków.",
         "",
-        "- **Ring 3** to zbiór walidacyjny. Do pomiarów na razie niczego nie kalibrowano, więc niezależne są wszystkie punkty.",
+        "- **Ring 3** to zbiór walidacyjny. "
+        + (
+            "Do pozostałych punktów dopasowano auta tła, więc tylko Ring 3 jest niezależnym sprawdzeniem."
+            if background.NAME in rep.departures
+            else "Do pomiarów na razie niczego nie kalibrowano, więc niezależne są wszystkie punkty."
+        ),
         "- Punkty przypisano do odcinków sieci automatycznie, po odległości i kierunku. **Nikt nie sprawdził tego ręcznie.** "
         "Wątpliwe dopasowania są oznaczone w tabeli i wliczone do sum.",
         "- Rozkład na godziny jest odtworzony z tras i czasów przejazdu, więc przy pełnych godzinach auto może trafić do sąsiedniej. "
@@ -712,7 +724,7 @@ def _hex_map(rep: Report, w: Writer, end: str, title: str) -> dict:
         rows.append({"id": str(i), "przejazdy_na_km2": round(r.per_km2)})
     return _map(
         title,
-        "przejazdy autem na km² w dobie, mieszkańcy i przyjezdni, cała populacja",
+        "przejazdy autem na km² w dobie, wszystkie auta, cała populacja",
         w.geojson(f"sumo/{end}.geojson", features),
         w.csv(f"sumo/{end}.csv", pd.DataFrame(rows)),
         ("fill", "przejazdy_na_km2", DENSITY),
@@ -727,6 +739,52 @@ def _hex_size(hexagons: pd.DataFrame) -> float:
     return math.sqrt(r.trips / r.per_km2 * 1e6 / (1.5 * math.sqrt(3)))
 
 
+def _background_rows(rep: Report, w: Writer) -> dict:
+    """What the background cars are made of, hour by hour: trips, shares and a table."""
+    t = rep.background_mix
+    if t is None:
+        return {}
+    total = t.sum(axis=1)
+    t = t[total > 0]
+    share = 100 * t.div(t.sum(axis=1), axis=0)
+    trips = w.csv("background/trips.csv", t.round(0).reset_index())
+    shares = w.csv("background/shares.csv", share.round(1).reset_index())
+    # an hour with few trips says nothing about the mix
+    busy = share[t.sum(axis=1) >= 0.02 * t.to_numpy().sum()]
+    step = background.share_change(busy) if len(busy) > 1 else 0.0
+
+    def bars(title, data, unit):
+        traces = [_trace("bar", "hour", k, *v) for k, v in BACKGROUND_TYPES.items()]
+        return _plot(title, data, traces, "godzina odjazdu", unit, layout={"barmode": "stack"}, height=7)  # fmt: skip
+
+    note = [
+        "**Skład tła mówi, czy dopasowanie jest wiarygodne.** Prawdziwy ruch nie zmienia charakteru z godziny na godzinę. "
+        "Jeśli tło w jednej godzinie to prawie sam przejazd przez miasto, a w następnej prawie sam ruch wewnętrzny, "
+        "to wypełnia luki w pomiarach, a nie opisuje ruch.",
+        "",
+        f"- **Największa zmiana udziału jednego rodzaju między sąsiednimi godzinami: {_n(100 * step, 1)} pp** "
+        "(godziny, w których rusza co najmniej 2% aut tła).",
+        "- Podział na rodzaje to założenie dopasowania, a nie wynik badania.",
+    ]
+    table = pd.DataFrame({"Godzina": t.index, "Razem": t.sum(axis=1).round().astype(int)})  # fmt: skip
+    for k, (label, _) in BACKGROUND_TYPES.items():
+        table[f"{label} [%]"] = share[k].round(1)
+    return {
+        "mix": [
+            bars("Auta tła według rodzaju", trips, "odjazdy na godzinę"),
+            bars("Skład aut tła", shares, "% aut tła"),
+        ],
+        "mix_table": [
+            _text("Jak czytać", note),
+            _table(
+                "Auta tła w każdej godzinie",
+                w.table("background/table.csv", table),
+                height=9,
+            ),  # fmt: skip
+        ],
+    }
+
+
 def _sumo_tab(rep: Report, w: Writer) -> tuple:
     dep = rep.departures.set_index("hour")
     car = rep.hours[rep.hours["mode"] == "car"].set_index("hour")
@@ -734,10 +792,14 @@ def _sumo_tab(rep: Report, w: Writer) -> tuple:
         {
             "hour": dep.index,
             "residents": dep.get(rep.resident, pd.Series(0, index=dep.index)),
-            "visitors": dep.drop(columns=rep.resident, errors="ignore").sum(axis=1),
+            "visitors": dep.drop(
+                columns=[rep.resident, background.NAME], errors="ignore"
+            ).sum(axis=1),
+            "background": dep.get(background.NAME, pd.Series(0, index=dep.index)),
             "kbr": car.kbr_trips,
         }
     ).round(0)
+    extra = float(out.background.sum() / max(out.residents.sum(), 1))
     top = rep.on_road.loc[rep.on_road.cars.idxmax()]
     status = {v.aspect: v for v in rep.verdicts}["Gotowość popytu na auta dla SUMO"]
     on_net = ", ".join(rep.mode_facts[rep.mode_facts.on_network]["mode"]) or "żaden"
@@ -753,6 +815,12 @@ def _sumo_tab(rep: Report, w: Writer) -> tuple:
         )
         gaps.append(f"- **Natężenia, model / pomiar:** {rows}.")
         gaps += _missing_hours(rep)
+    if extra:
+        gaps.append(
+            f"- **Auta tła: {_n(extra)} przejazdu na jeden przejazd mieszkańca.** To statystyczne dopasowanie do pomiarów, "
+            "a nie popyt z badania: nie wiadomo, kto i po co jedzie. Zgodność z punktami, do których je dopasowano, "
+            "nie jest niezależnym sprawdzeniem."
+        )
     t = rep.distance.set_index("mode").dur_ratio.get("car")
     if t is not None and pd.notna(t):
         gaps.append(
@@ -767,6 +835,15 @@ def _sumo_tab(rep: Report, w: Writer) -> tuple:
         "- **Jeden seed.** Nie wiadomo, jak bardzo wynik zależy od losowości.",
         "- **Brak granicy RING 2** w postaci pliku, więc nie policzono wjazdów do obszaru SUMO.",
     ]
+    background_trace = (
+        [
+            _trace(
+                "bar", "hour", "background", "auta tła (dopasowane do pomiarów)", EXTRA
+            )
+        ]
+        if extra
+        else []
+    )
     layout = {
         "gaps": [_text("Braki przed przekazaniem do SUMO", gaps)],
         "hours": [
@@ -776,6 +853,7 @@ def _sumo_tab(rep: Report, w: Writer) -> tuple:
                 [
                     _trace("bar", "hour", "residents", "mieszkańcy (model)", MODEL),
                     _trace("bar", "hour", "visitors", "przyjezdni (model)", VISITORS),
+                    *background_trace,
                     _trace("line", "hour", "kbr", "mieszkańcy (KBR)", KBR),
                 ],
                 "godzina",
@@ -794,11 +872,17 @@ def _sumo_tab(rep: Report, w: Writer) -> tuple:
                 height=7,
             ),
         ],
+        **_background_rows(rep, w),
         "start": [_hex_map(rep, w, "start", "Skąd ruszają auta")],
         "end": [_hex_map(rep, w, "end", "Dokąd jadą auta")],
     }
     subtabs = [
         {"title": "Godziny i braki", "rows": ["gaps", "hours"]},
+        *(
+            [{"title": "Auta tła", "rows": ["mix", "mix_table"]}]
+            if "mix" in layout
+            else []
+        ),
         {"title": "Początki przejazdów", "rows": ["start"]},
         {"title": "Końce przejazdów", "rows": ["end"]},
     ]
@@ -852,7 +936,7 @@ def _map_tab(rep: Report, w: Writer) -> tuple:
             height=12,
         )
 
-    scaled = f"auta przeliczone na całą populację (x{1 / rep.sample:g}), mieszkańcy i przyjezdni"
+    scaled = f"auta przeliczone na całą populację (x{1 / rep.sample:g}), wszystkie auta"
     hour = scaled + "; godziny odtworzone z tras"
     low = ""
     if rep.count_areas is not None:
@@ -864,7 +948,7 @@ def _map_tab(rep: Report, w: Writer) -> tuple:
         "",
         "- **Przepustowości są domyślne**, z klasy drogi w OpenStreetMap. Nie uwzględniają sygnalizacji ani skrzyżowań, "
         "a one zwykle ograniczają ruch w mieście.",
-        "- **Natężenia nie zgadzają się z pomiarami.**"
+        "- **Natężenia trzeba czytać razem z pomiarami.**"
         + low
         + " Zgodność zależy też od pory dnia "
         "(zakładka Punkty pomiarowe), więc niepewne jest zarówno obciążenie, jak i jego brak.",

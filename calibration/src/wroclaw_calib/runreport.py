@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from . import counts, manifest, schema, scorer, traffic, validity, verdict
+from . import background, counts, manifest, schema, scorer, traffic, validity, verdict
 
 PCT = 100.0
 HOURS = traffic.HOURS
@@ -41,6 +41,9 @@ class Report:
     bands: pd.DataFrame  # mode, band_km, model_share, kbr_share
     mode_facts: pd.DataFrame  # mode, on_network, access, wait_min, speed_kmh
     departures: pd.DataFrame  # hour, one column per subpopulation, full population
+    background_mix: (
+        pd.DataFrame | None
+    )  # hour x type of background trip, full population
     on_road: pd.DataFrame  # time, cars
     trip_ends: dict[str, pd.DataFrame]  # start | end -> hexagons
     links: pd.DataFrame  # link, x0, y0, x1, y1, day, h07, h15, peak_hour, vc_pct
@@ -340,6 +343,13 @@ def build(
         "Punkty pomiarowe",
         "każdy obszar",
     )
+    departures = traffic.departures(legs, scale)
+    if background.NAME in departures and areas is not None:
+        held_out = ", ".join(s["targets"]["counts"]["validation_areas"])
+        v_counts = replace(
+            v_counts,
+            result=f"{v_counts.result}; auta tła dopasowano do pomiarów, niezależny jest tylko {held_out}",
+        )
     verdicts = [
         verdict.shares(shares, rules["share_caution_factor"], tol),
         v_hours,
@@ -384,7 +394,8 @@ def build(
         distance=distance,
         bands=bands,
         mode_facts=mode_facts(cfg, trips, modes),
-        departures=traffic.departures(legs, scale),
+        departures=departures,
+        background_mix=background.mix_by_hour(legs, everyone, scale),
         on_road=traffic.on_road(legs, scale),
         trip_ends={
             "start": traffic.hexagons(legs.start_x, legs.start_y, scale, size),
