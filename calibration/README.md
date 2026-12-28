@@ -115,4 +115,6 @@ Opisy metody i wyników, bez liczb pochodzących z mikrodanych KBR:
   `config_1pct_calib.xml`;
 - [2026-12-14, pierwsza kalibracja](../docs/experiments/2026-12-14-asc-calibration.md): skąd reguła kroku;
 - [2026-12-22, niezawodność reguły](../docs/experiments/2026-12-22-asc-rule-reliability.md): zbieżność z nowych punktów
-  startowych, przenoszenie stałych z 1% na 10%, zróżnicowanie preferencji.
+  startowych, przenoszenie stałych z 1% na 10%, zróżnicowanie preferencji;
+- [2026-12-28, natężenia aut](../docs/experiments/2026-12-28-car-volumes.md): skąd różnica względem pomiarów i ile z niej
+  da się usunąć.
