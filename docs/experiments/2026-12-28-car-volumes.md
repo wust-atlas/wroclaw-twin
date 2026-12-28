@@ -3,7 +3,7 @@
 Status: **finished**. The criteria below were committed before the runs they judge. Later sections say when and why they were added.
 
 Figures derived from the KBR microdata, the KBR drive records, the counts and the run reports are not in this file. They are in
-`runs/car-volumes-2026-12-28/` on the machine that made the runs.
+`runs/car-volumes-2026-12-28/` and, for section S, `runs/background-structure-2026-12-28/` on the machine that made the runs.
 
 ## Why
 
@@ -234,3 +234,59 @@ were known. No run on a fresh seed had started. Where these points differ from t
    - *not usable:* both ends are outside, on the same side.
    - The overall verdict cannot be "ready" while S2 fails, or while any area is not usable at a peak hour. Single streets are not covered.
 4. **Through traffic** stays at 10%. Its effect on the volumes of Ring 1 and Ring 2 with 0% and 30% is added (static).
+
+### Results
+
+Ratios and car numbers are in the local run folder. Six runs, seeds 5001-5003 for each version.
+
+| Criterion | New background | Previous (`bg5`), same seeds |
+|---|---|---|
+| S1 structure | met, almost by construction | not met |
+| S2 residents' shares | **not met**: car too low, pt too high, on every seed | met |
+| S3 anchor hours | met; 9:00 is too high on Ring 1 and Ring 2 | met |
+| S4 Ring 3, anchor hours | met | met |
+| S5 left-out points | met in the static fit | - |
+| S6 arrivals, spread | **not met, by a hair**: all cars arrive, but one hour on Ring 1 reaches the limit for the spread | met |
+
+Agreement with the counts is worse in the new version: fewer hours in the band on Ring 1, Ring 2 and outside the rings, lower GEH shares everywhere, larger errors at
+left-out and fitted points, at the peaks and between them. The cordon and Ring 3 stay in the band in all 15 hours in both.
+
+**Recommendation.** By the rule set in advance the new version is **not accepted**. The better agreement of `bg5` is no reason to return to it: at the
+peaks it rests on through traffic that fills gaps. S2 fails because the assumed peak background slows the cars, so the failure depends on
+that assumption; without background inside the city at the peaks the shares hold. The new fit is the one to develop, and neither version is ready for use.
+
+**Verdict for SUMO: not ready.** Per area, hours 6 to 20, as area totals:
+
+| Area | Usable | Depends on the assumed background | Not usable |
+|---|---|---|---|
+| Cordon | all hours; 14:00 at the edge | - | - |
+| Ring 1 | 10-13, 19-20 | 8, 14-18 | 6, 7, 9 |
+| Ring 2 | 10-13, 19-20 | 6-8, 14-18 | 9 |
+| Outside the rings | 9-13, 19-20 | 6-8, 14-18 | - |
+| Ring 3 (check) | 6, 7, 9-13, 19-20 | 8, 14-18 | - |
+
+At 9:00 the previous version is in the band, so the excess there probably comes from the assumed morning background.
+
+**Peak conflict.** Certain only for **Ring 1 at 6:00 and 7:00**: there residents and visitors alone exceed the band. In every other area and peak
+hour only the upper end does, or neither.
+
+| Cause | Lower end | Upper end |
+|---|---|---|
+| Timing | not sufficient: spreading departures by up to 90 minutes does not bring Ring 1 into the band | morning: impossible as the only cause, the whole window is above the band in three areas. Afternoon: a spread of 90 minutes would do |
+| Number | a moderate cut brings Ring 1 at 6 and 7 into the band without pushing the others out in these hours. Over the whole window no single factor fits all areas | no single factor fits; the areas need very different ones |
+| Routes | cannot be ruled out: Ring 2 has some room at 6:00, but too little at 7:00 to take what Ring 1 has too much | cannot be the main cause in the morning, all areas are above the counts together |
+
+So no single cause explains it. At 7:00 the number of trips has to be part of the answer for Ring 1, or their destinations, which were not tested. The plans do not add
+these trips: residents' car trips by hour in the plans are close to those of the survey. The survey's expansion is therefore worth checking. The
+report of stage III gives a third more trips by residents in 2024 than in 2018 (1,063,650 and 1,397,390, p. 49), with a population raised to an estimate and almost the same car
+share, while cars fell on four of the five streets it compares (table 3.12). That is a hint, not proof.
+
+**Through traffic** of 0% or 30% instead of 10% hardly changes Ring 1 and Ring 2 in any hour (static). Only the cordon reacts.
+
+**The cordon at 14:00.** The dip of the static fit has two parts:
+
+- *Artefact:* the fit corrects for the difference between simulated and static volumes, taken from a run with an older background whose mix flipped at 14-15.
+  Recomputed from a run with the new background, the correction at 14:00 is about half as large and the dip in the simulation is smaller. To fix: take the
+  correction from a run with a background of the same structure. Not done here, because nothing was tuned after the first run.
+- *Real:* counted cars leaving the city rise strongly from 13:00 to 14:00, those of residents and visitors only an hour later. A smooth background cannot
+  fill this. That the plans start the way home too late is a hypothesis.
