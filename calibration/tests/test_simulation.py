@@ -11,7 +11,7 @@ import time
 import pytest
 from conftest import BASE, CONSTANTS
 
-from wroclaw_calib.simulation import Job, Simulator, params_with_constants
+from wroclaw_calib.simulation import Job, Simulator, inputs, params_with_constants
 
 
 def wait(running):
@@ -42,6 +42,36 @@ def test_a_run_gives_residents_counts_and_a_manifest(project, tmp_path):
     assert m["job"]["constants"] == CONSTANTS and "libs" in m["jar"]
     assert m["command"][-1] == "--config:global.randomSeed=7"
     assert [f.name for f in (out / "ITERS").glob("*/*")] == ["x.0.trips.csv.gz"]
+
+
+def test_calibration_uses_the_measured_speeds_unless_told_otherwise(project, tmp_path):
+    from wroclaw_calib import calibrate
+
+    key, job = "--config:network.inputNetworkFile=", Job("r1", CONSTANTS, 7)
+
+    def networks(extra=""):
+        sim = Simulator(project, tmp_path / "w", 3, extra)
+        return [a for a in sim.command(job, "p", "o") if a.startswith(key)], sim
+
+    assert networks()[0] == [] and calibrate.network_args(project) == ""
+    project["calibration"]["network"] = "net/n.xml.gz"
+    with pytest.raises(FileNotFoundError, match="wroclaw-calib network"):
+        networks()
+    (tmp_path / "net").mkdir()
+    (tmp_path / "net" / "n.xml.gz").write_text("network")
+    args, sim = networks()
+    assert args == [f"{key}{tmp_path / 'net' / 'n.xml.gz'}"]
+    assert inputs(sim)["network"]["sha256"]
+    assert args[0] in calibrate.network_args(project)
+    # an argument given for one evaluation comes later, so it wins
+    assert networks(f"{key}other")[0][-1] == f"{key}other"
+
+
+def test_the_default_settings_name_a_network_and_no_parking_charge():
+    from wroclaw_calib import settings
+
+    c = settings.load()["calibration"]
+    assert c["network"] and "centreParking" not in c["args"]
 
 
 def test_failed_and_hanging_runs_are_reported(project, tmp_path):

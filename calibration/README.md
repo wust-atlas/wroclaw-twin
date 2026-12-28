@@ -31,11 +31,23 @@ uv run wroclaw-calib validate <katalog_runu>...   # odległości i czasy podró�
 uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd względem celów
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
 uv run wroclaw-calib report <katalog_runu>  # raport SimWrapper o jednym runie
+uv run wroclaw-calib network                # sieć ze zmierzonymi prędkościami; wymagana przed calibrate i evaluate
 ```
 
 Ustawienia są w `configs/calibration.yaml`, parametry scoringu podawane do jara w `configs/base_params.yaml`.
 Inny plik ustawień: `wroclaw-calib --config <plik.yaml> calibrate`. Ścieżki w poleceniach `score`, `validate`
 i `report` są względem bieżącego katalogu, a w YAML i w `evaluate --workdir` względem katalogu repozytorium.
+
+## Sieć i opłata w centrum
+
+`calibrate` i `evaluate` używają domyślnie sieci ze **zmierzonymi prędkościami** (`calibration.network` w YAML), a nie tej
+z configu XML. Trzeba ją raz zrobić poleceniem `network`, a po wymianie sieci lub celów powtórzyć. Bez pliku polecenia
+kończą się błędem, który o tym mówi. Puste `calibration.network` przywraca sieć z configu. Stałe skalibrowane na jednej
+sieci nie są ważne na drugiej, więc nie mieszaj ich.
+
+**Opłata za wjazd do centrum jest wyłączona.** Kto jej potrzebuje, podaje w `evaluate --args` komplet
+`--config:centreParking.*` i razem z nim stałe skalibrowane przy tej opłacie. Stałe z opłatą i bez niej nie są wymienne.
+Wartość opłaty i te stałe pochodzą z danych KBR, więc są tylko lokalnie.
 
 ## Jak działa `calibrate`
 

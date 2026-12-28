@@ -58,11 +58,26 @@ report:
   caution_areas: [Ring 3]                       # the same for count areas
   hexagon_m: 500                                # circumradius of the hexagons in the map of trip ends
 
+# `wroclaw-calib network`: free speeds from measured drives. The factors come from the data and are written next to
+# the network, not here. The band edges were set before the factors were used in a run and are not fitted.
+network_speeds:
+  drives: data/raw/kbr24/kbrwr_2024_baza_danych_o_przejazdach_3.11.xlsx
+  centre_area: Ring 1                           # the centre is the mean position of its count points
+  band_edges_m: [2500, 5000]
+  hours: [9, 13]                                # between the peaks: queues are the simulation's own job
+  max_limit_kmh: 70                             # faster roads keep their speed
+  min_drives: 15
+
 calibration:
   method: step_rule                             # step_rule (chains.py) or matsim_tools (calibrate.py)
   workdir: runs/asc-calibration                 # gitignored; one session per workdir, resumed when it exists
   jar: target/wroclaw-matsim.jar
   config: config/config_1pct_calib.xml          # its constants are overridden by --yaml
+  # Network with measured street speeds, made by `wroclaw-calib network` (gitignored). It replaces the one in the config;
+  # empty = the network of the config, where streets are driven at the speed limit.
+  network: runs/network-measured-speeds/network.xml.gz
+  # The parking charge in the centre stays off. To use it, pass its settings with `evaluate --args` and the constants
+  # calibrated together with it: constants calibrated without the charge do not hold with it, nor the other way round.
   base_params: calibration/configs/base_params.yaml
   iterations: 100
   # Everything single-threaded, one JVM per run: the mobsim then skips MATSim's thread hand-over, which

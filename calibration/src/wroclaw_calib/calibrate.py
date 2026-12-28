@@ -41,6 +41,13 @@ def run_args(iterations: int, extra: str = "") -> str:
     return f"--config:controller.lastIteration={int(iterations)} {extra}".strip()
 
 
+def network_args(s: Settings) -> str:
+    from .simulation import network_path
+
+    path = network_path(s)
+    return f"--config:network.inputNetworkFile={path} " if path else ""
+
+
 def converged(trial, modes: list[str], tol: float) -> bool:
     """All modes within `tol` (absolute share) of target, from the trial's `<mode>_mae` attributes."""
     errs = [trial.user_attrs.get(f"{m}_mae") for m in modes]
@@ -103,7 +110,7 @@ def run(s: Settings, n_trials: int | None = None) -> "object":
             ),
             str(p["jar"]),
             str(p["config"]),
-            args=run_args(m["iterations"], m.get("args", "")),
+            args=run_args(m["iterations"], network_args(s) + (m.get("args") or "")),
             jvm_args=m.get("jvm_args", ""),
             transform_persons=tp,
             transform_trips=tt,

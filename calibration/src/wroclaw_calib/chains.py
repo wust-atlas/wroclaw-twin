@@ -27,7 +27,7 @@ import yaml
 from . import asc_rule, manifest
 from .asc_rule import FIXED, MODES, StepRule
 from .calibrate import target_dict
-from .simulation import Job, Result, Simulator, params_with_constants, run_all
+from .simulation import Job, Result, Simulator, inputs, params_with_constants, run_all
 
 MAX_FAILURES = 2  # of the same run, then the chain stops
 DONE = ("passed", "gave-up", "failed")
@@ -295,7 +295,7 @@ def session_spec(s, sim: Simulator, target: dict) -> dict:
         "iterations": sim.iterations,
         "args": sim.args,
         "config": manifest.file_entry(sim.config, s.repo_root),
-        "inputs": manifest.config_inputs(sim.config, s.repo_root),
+        "inputs": inputs(sim),
         "base_params": manifest.file_entry(s.path(c["base_params"]), s.repo_root),
         "jar": manifest.jar_entry(sim.jar, s.repo_root),
         "step_rule_sha256": manifest.sha256(Path(asc_rule.__file__)),
