@@ -144,3 +144,67 @@ Constants recalibrated on seeds 3001 and 3002 in four rounds and interpolated be
 
 Mean distances of car and pt move further away from KBR. Realistic times make short trips by pt and ride unattractive, and residents then take the car for them.
 `extraTravelTime` therefore stays off. The time model itself works and can be used once destinations are right.
+
+## S. A background with a believable structure (separate experiment)
+
+Criteria written before any run with the new background. The diagnosis and static fits below came first.
+
+### What was wrong with the background above (`bg5`)
+
+It changed its nature from hour to hour: almost only through traffic at the peaks, almost none of it between them. Checked on the inputs of that
+fit, which the diagnosis reproduces exactly:
+
+- **Hours were fitted independently.** One hour fitted alone gives nearly the same mix as the joint fit.
+- **The mix was decided before the main fit**, when the starting number of trips was set per type and hour by non-negative least squares. That
+  picks single types and sets the others to zero.
+- **At the peaks only through traffic had room.** Residents and visitors already reach the counts inside the city, and trips that avoid it
+  are the only ones that still fill the cordon. This is not only the centre: without the Ring 1 points the mix still flips, because Ring 2 and the
+  points outside the rings have hardly any gap either.
+
+So the good agreement at the peaks was partly bought with a background nobody would believe.
+
+### Evidence and assumptions
+
+| Question | Evidence in the KBR files | Used as |
+|---|---|---|
+| Inbound against outbound | cordon counts by direction, 24 h; report of stage III, table 3.7: 49.9% in, 50.1% out | as many background trips in as out over the day |
+| How the missing traffic varies over the day | annex 3.3 counts cars and vans by hour. Cars at the outer cordon, mostly drivers the survey does not cover, do not disappear at the peaks and lie mostly between the profiles of vans and cars | the profile of each type lies between vans and cars at the same kind of points |
+| Through traffic | none directly: there is no roadside interview. The survey has a few trips of outskirts residents across the city, too few for an estimate by hour | **assumption**: same profile limits as other cordon traffic; its level comes from the fit |
+| Who the missing drivers are inside the city | none | **assumption**: vans and cars limit the profile here as well |
+
+### Changed fit
+
+- Trips = size (type, hour) x share (pair within its type). The shares do not change over the day.
+- Sizes: a level per type times a profile between those of vans and cars. A small price on jumps between the two.
+- Levels and shares come only from the **anchor hours**, in which residents and visitors are below half of the counted cars in every area. In the
+  other hours the profile may go down to its lower limit and no further. The excess left at the peaks is therefore a cautious estimate.
+- Ring 3 is not read, as before. Strength and distance decay are chosen on the same left-out points, in the anchor hours.
+
+### Criteria
+
+10% sample, three fresh seeds (5001-5003). The previous version (same constants as in its final configuration, `bg5`) runs on the same seeds.
+
+- **S1, structure:** no type's share of the background trips changes by more than 10 percentage points from one hour to the next, and trips in and out
+  differ by less than 5% over the day.
+- **S2, shares of residents:** as K1.
+- **S3, volumes in the anchor hours:** in each of the four areas at most one anchor hour is outside the band 0.8-1.25.
+- **S4, Ring 3 in the anchor hours:** the same. Nothing is changed because of it.
+- **S5, left-out points:** in the anchor hours the error is below that without background.
+- **S6:** fewer than 1% of car trips have not arrived at the end of the day; ratios differ between seeds by less than 0.05.
+
+Volumes outside the anchor hours are **reported, not judged**: there the comparison measures the plans. Constants may be recalibrated on seeds 3001 and 3002 if
+S2 fails there; nothing else is tuned after the first run.
+
+**Recommendation rule:** the new version is preferred if S1 to S6 hold, even where all-day agreement is worse. If S2 or S6 fails, it is not.
+
+### What makes the peak too high: tests
+
+Static, on the executed routes of the residents and visitors, with the new background added. Peaks: hours that are not anchor hours.
+
+- **Timing.** Sum over a window that contains the peak and its shoulders. Moving departures inside the window cannot change that sum. Timing is
+  *sufficient* if spreading the departures brings every area into the band in every hour of the window, *impossible as the only cause* if the
+  window as a whole is above 1.25.
+- **Number.** One factor on all residents' and visitors' trips per window. The number is a *consistent* explanation if one factor
+  brings every area, with Ring 3 only as a check, into the band. Separately: plans against the survey, trips by hour.
+- **Routes.** Routes move cars between areas and do not remove them. They cannot be the main cause if all areas are above the counts together.
+  In addition: cheapest paths with the centre made twice as slow; how far does Ring 1 fall and what do the others gain?
