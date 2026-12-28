@@ -19,12 +19,12 @@ numbers out. They are in the local run reports.
 
 ## Decisions
 
-There is no `docs/decyzje/` file for any of these yet. "Stated" means: from the project owner's notes, with no other
+Only the first of these has an entry in [`decisions.md`](decisions.md). "Stated" means: from the project owner's notes, with no other
 record in this repository.
 
 | Decision | Basis |
 |---|---|
-| MATSim covers the whole city; the SUMO model ends at Ring 2 | decided 2026-11-12; the record is not on `main` |
+| MATSim covers the whole city; the SUMO model ends at Ring 2 | decided 2026-11-12, [D12](decisions.md#d12-matsim-area-and-sumo-boundary) |
 | MATSim gives demand, SUMO does the traffic and signals. MATSim's queue model has no intersection dynamics fit for signal control | stated |
 | Traffic from outside enters as demand at the city boundary; nobody is modelled outside the city | stated; in the plans as subpopulation `external` |
 | MATSim and SUMO networks are built separately and their edges mapped to each other | stated 2026-12-07; the mapping does not exist |
