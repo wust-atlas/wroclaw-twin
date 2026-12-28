@@ -67,7 +67,7 @@ def test_without_counts_and_hours_the_report_says_not_checked(targets, report):
     rep = report()
     status = {v.aspect: v.status for v in rep.verdicts}
     assert status["Godziny odjazdów autem"] == verdict.UNKNOWN
-    assert status["Natężenia w punktach pomiarowych"] == verdict.UNKNOWN
+    assert status["Natężenia w obszarach, godzina po godzinie"] == verdict.UNKNOWN
 
 
 def test_report_command_prints_the_verdicts_and_writes_the_dashboards(
@@ -79,3 +79,78 @@ def test_report_command_prints_the_verdicts_and_writes_the_dashboards(
     out = capsys.readouterr().out
     assert "Udziały środków transportu" in out and "Gotowość popytu na auta" in out
     assert (run / "dashboard-calib-1.yaml").exists() and "local network" in out
+
+
+def flows(area, **by_hour):
+    """Cars counted 100 in each hour; `by_hour`: h7=(all cars, of them background)."""
+    return pd.DataFrame(
+        [(area, int(h[1:]), 100.0, *v) for h, v in by_hour.items()],
+        columns=["area", "hour", "counted", "simulated", "background"],
+    )
+
+
+def ranges(h):
+    t = runreport.volume_ranges(h, REPORT_SETTINGS).set_index(["area", "hour"])
+    return t[["low", "high", "status"]]
+
+
+def test_a_good_daily_total_does_not_hide_a_bad_peak():
+    # 150 + 50 cars against 200 counted: the day is perfect, no hour is
+    t = ranges(flows("Ring 1", h7=(150.0, 0.0), h11=(50.0, 0.0)))
+    assert t.status[("Ring 1", 7)] == t.status[("Ring 1", 11)] == verdict.NOT_USABLE
+
+
+def test_at_the_peak_the_range_starts_without_background():
+    t = ranges(flows("Ring 1", h7=(120.0, 50.0), h11=(120.0, 50.0)))
+    assert t.loc[("Ring 1", 7)].tolist() == [0.7, 1.2, verdict.DEPENDS]
+    # in an anchor hour the background is fitted, so only the sum counts
+    assert t.loc[("Ring 1", 11)].tolist() == [1.2, 1.2, verdict.USABLE]
+
+
+def test_at_the_cordon_the_background_is_in_both_ends():
+    t = ranges(flows("Kordon Wrocławia", h7=(120.0, 50.0)))
+    assert t.loc[("Kordon Wrocławia", 7)].tolist() == [1.2, 1.2, verdict.USABLE]
+
+
+def test_hours_without_a_count_are_not_left_out():
+    t = ranges(flows("Ring 1", h7=(100.0, 0.0)))
+    assert len(t) == 15 and t.status[("Ring 1", 8)] == verdict.NOT_COUNTED
+
+
+def test_the_report_judges_volumes_by_hour(report):
+    rep = report()
+    t = rep.volume_ranges.set_index(["area", "hour"])
+    assert set(rep.volume_ranges.area) == {"Ring 1", "Ring 3"}
+    # P2 has no link, so nothing is known about its area
+    assert t.status[("Ring 1", 7)] == verdict.NOT_COUNTED
+    assert t.counted[("Ring 3", 7)] == 4
+
+
+def test_matsims_own_hours_are_preferred_to_the_rebuilt_ones(run, report):
+    assert report().hours_from_matsim is False
+    cols = [f"HRS{h}-{h + 1}avg" for h in range(24)]
+    own = pd.DataFrame(0, index=["a", "b", "c", "back"], columns=cols)
+    own.loc["b", "HRS7-8avg"] = 2
+    own.rename_axis("LINK").to_csv(
+        run / "ITERS" / "it.3" / "3.linkstats.txt.gz", sep="\t"
+    )
+    rep = report()
+    assert rep.hours_from_matsim is True
+    h = rep.count_hours.dropna(subset=["simulated"]).set_index("hour").simulated
+    assert h.to_dict() == {7: 4.0, 8: 0.0}  # 2 cars of a 50% sample
+
+
+def test_the_low_end_can_come_from_a_run_of_its_own():
+    high = flows("Ring 1", h7=(140.0, 50.0), h11=(120.0, 50.0))
+    low = flows("Ring 1", h7=(160.0, 30.0), h11=(300.0, 0.0))
+    t = runreport.volume_ranges(high, REPORT_SETTINGS, low)
+    t = t.set_index(["area", "hour"])[["low", "high", "status"]]
+    # residents drive more when no assumed background slows them down
+    assert t.loc[("Ring 1", 7)].tolist() == [1.3, 1.4, verdict.NOT_USABLE]
+    assert t.loc[("Ring 1", 11)].tolist() == [1.2, 1.2, verdict.USABLE]
+
+
+def test_the_report_reads_the_low_run(run, report):
+    rep = report(low_run=run)
+    pd.testing.assert_frame_equal(rep.volume_ranges, report().volume_ranges)
+    assert dict(rep.details)["Run dla szczyt-niski"] == str(run.resolve())

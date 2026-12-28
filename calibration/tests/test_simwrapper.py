@@ -168,3 +168,13 @@ def test_the_mix_of_the_background_is_shown_by_hour(report, tmp_path):
     assert share.hour.tolist() == [7, 8]
     text = " ".join("".join(f.read_text() for f in files).split())
     assert "100,0 pp" in text and "Skład aut tła" in text
+
+
+def test_the_sumo_tab_shows_every_area_and_hour(report, tmp_path):
+    rep = report()
+    rep.departures["background"] = 3.0
+    files = simwrapper.write(rep, tmp_path)
+    d = pd.read_csv(tmp_path / simwrapper.DATA / "sumo" / "volumes.csv")
+    assert len(d) == 2 * 15
+    text = " ".join("".join(f.read_text() for f in files).split())
+    assert "szczyt-niski" in text and "szczyt-wysoki" in text

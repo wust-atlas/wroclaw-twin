@@ -55,7 +55,11 @@ report:
   misplaced_hours: {ok: 0.05, caution: 0.10}    # share of car departures in the wrong hour; chosen 2026-12-22, no source
   ratio_band: [0.8, 1.25]                       # model / KBR: mean distance, mean time, volume per area
   caution_modes: [car, pt]                      # "caution" if at least these modes are inside the band
-  caution_areas: [Ring 3]                       # the same for count areas
+  # Volumes are judged per area and hour (volumes.hours), at both ends of what the background cars may be.
+  anchor_hours: [9, 10, 11, 12, 13, 19, 20]     # hours in which the background is fitted; those of the experimental fit,
+                                                # background.json. Update after a new fit. Elsewhere the lower end leaves
+                                                # the background inside the city out
+  handoff_hours: [10, 13]                       # window for building the SUMO handoff (area totals, not single streets)
   hexagon_m: 500                                # circumradius of the hexagons in the map of trip ends
 
 # `wroclaw-calib network`: free speeds from measured drives. The factors come from the data and are written next to

@@ -42,6 +42,11 @@ def main(argv=None):
         type=float,
         help="sample of the population, e.g. 0.1 (default: from the plans file name, plans_10pct)",
     )
+    r.add_argument(
+        "--low-run",
+        help="run without background cars inside the city at the peaks; gives the lower end of the volumes"
+        " (default: this run without its background cars, which is somewhat too low)",
+    )
     c = sub.add_parser(
         "calibrate",
         help="run or continue the ASC calibration (calibration.method: step_rule or matsim_tools)",
@@ -125,6 +130,7 @@ def main(argv=None):
             target_path(s),
             a.sample,
             progress=lambda m: print(m, file=sys.stderr),
+            low_run=a.low_run,
         )
         for v in rep.verdicts:
             print(f"{v.status}: {v.aspect} ({v.result})")
