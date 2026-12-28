@@ -95,9 +95,10 @@ tolerance on the mean of both) and judged on the fresh seeds 4001-4003.
 What this means:
 
 - **Between the peaks the gap was missing demand.** Without B the same configuration has the same midday gap as before.
-- **The peak excess in the centre was partly ours.** Real speeds and a price for parking reduce it, but not enough. What remains comes from residents and visitors alone, is
-  spread over most Ring 1 points, and also appears when the survey's own trips are assigned. B cannot remove cars. By the rule above this is a limit of the
-  present plans and was not tuned away. A likely part of it is the concentration of reported departure times on full hours; not tested.
+- **The peak excess in the centre was partly ours.** Real speeds and a price for parking reduce it, but not enough. The rest is spread over most Ring 1 points and
+  also appears when the survey's own trips are assigned. In the morning residents and visitors alone exceed the band. In the
+  afternoon they alone exceed the counts but stay just inside the band, and the few background cars that cross the ring then push it out. B cannot remove cars, so by the rule above this is a
+  limit of the present plans and was not tuned away. A likely part of it is the concentration of reported departure times on full hours; not tested.
 - **Totals per area agree, single points do much less.** Many directions and hours do not reach GEH below 5. The result supports volumes by area
   and hour, not flows on a given street.
 - **B is not a small correction:** it is a large part of all car traffic in the model. Nothing in the survey says who these drivers are. The fit
