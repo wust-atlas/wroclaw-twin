@@ -11,10 +11,16 @@ numbers out. They are in the local run reports.
 
 - MATSim simulates one day of travel for a synthetic population of Wrocław until people's choices settle. We want from
   it the **car demand** for a SUMO model of the inner city, where traffic signals will be controlled.
-- The mode constants can be calibrated reliably to the KBR 2024 mode shares on a 1% sample, and one 10% run with such
-  constants also matches the shares.
-- **The car demand is not yet usable for SUMO.** In that best run the volumes at the count points and the hourly
-  profile do not match KBR 2024, and trip durations are wrong. Matching mode shares does not show that the traffic is right.
+- The mode constants can be calibrated reliably to the KBR 2024 mode shares on a 1% sample. Constants tuned at 10%
+  also hold there, on three fresh seeds.
+- **Car volumes per area agree with the KBR 2024 counts between the peaks, not reliably at the peaks.** Most cars counted between the peaks are in neither
+  the plans nor the survey, so they are added as **background cars fitted to the counts**. How many of them drive at the peaks is an assumption.
+- **The earlier good agreement at the peaks was partly an artefact**: that background (`bg5`) turned into pure through traffic there. The new one has a believable
+  structure and a worse fit, and it pushes the car share out of tolerance. Neither is accepted. The new one is developed further, as an experiment.
+- **The car demand is not ready for SUMO.** The handoff can be built on the hours **10 to 13**, with area totals only. Single streets still disagree with
+  their counts, and trip durations are too short.
+- **A lead on the peaks:** the survey is expanded to a much larger population than in 2018, and nobody knows whether the added residents drive like
+  the respondents ([below](#lead-the-population-behind-the-survey)).
 - The inputs (plans, network) are temporary. Every calibrated constant is tied to them and will have to be redone.
 
 ## Decisions
@@ -30,6 +36,11 @@ record in this repository.
 | MATSim and SUMO networks are built separately and their edges mapped to each other | stated 2026-12-07; the mapping does not exist |
 | Calibrate to KBR 2024, residents only. Ring 3 counts are held out for validation | [`calibration.yaml`](../calibration/configs/calibration.yaml) |
 | No freight; only passenger cars are compared with counts | `calibration.yaml`, `counts.py` |
+| Calibration uses the network with measured speeds; the parking charge in the centre stays off and goes only with the constants calibrated with it | stated 2026-12-28; `calibration.yaml` |
+| Demand that the plans lack is a separate subpopulation `background`, fitted to the counts and off by default. It is a statistical fit, not survey-based demand | stated 2026-12-28; [car volumes](experiments/2026-12-28-car-volumes.md) |
+| Neither background is accepted. The new fit is the one to develop: experimental, off by default | stated 2026-12-28; [S](experiments/2026-12-28-car-volumes.md) |
+| The background at the peaks stays open, as two scenarios: **peak-low** (none inside the city) and **peak-high** (lower edge of the assumed profile). The constants are recalibrated for neither | stated 2026-12-28; same |
+| The SUMO handoff is built on 10–13, as area totals, not for single streets | stated 2026-12-28; `report.handoff_hours` in `calibration.yaml` |
 | Residents choose plans with `ChangeExpBeta` and annealed innovation | [sweep, 2026-12-14](experiments/2026-12-14-anneal-sweep.md) |
 | Calibrate with our own step rule, not the per-mode update of matsim-tools | [first calibration](experiments/2026-12-14-asc-calibration.md), [reliability](experiments/2026-12-22-asc-rule-reliability.md) |
 | KBR data and anything computed from it stay out of git, except figures published in the report, with their source | [`calibration/README.md`](../calibration/README.md) |
@@ -39,14 +50,14 @@ record in this repository.
 | What | Where |
 |---|---|
 | Building and running a 1% simulation | [`matsim-uruchomienie.md`](matsim-uruchomienie.md) |
-| Scenario class, taste variation (off by default), one-thread engine for small samples | `src/main/java/` |
+| Scenario class, one-thread engine for small samples; off by default: taste variation, parking charge in the centre, background cars, extra time for teleported modes | `src/main/java/` |
 | Demo config; calibration config | `config/config_1pct_run.xml`; `config/config_1pct_calib.xml` |
-| `wroclaw-calib`: `targets`, `calibrate`, `evaluate`, `validate`, `report` and others | [`calibration/README.md`](../calibration/README.md) |
+| `wroclaw-calib`: `targets`, `calibrate`, `evaluate`, `validate`, `report` and others; `network` (measured speeds), `volumes` (model against counts), `background` (background cars, experimental) | [`calibration/README.md`](../calibration/README.md) |
 | Experiment protocols and results | [`experiments/`](experiments/) |
 | Plans and network (1% and 10%), KBR files, targets, run outputs, calibrated constants | **not in git**: `data/`, `runs/` |
 
 Does not exist: a 10% config in the repository, public transport on the network, the MATSim to SUMO link mapping,
-the demand export for SUMO, calibration of the traffic from outside.
+the demand export for SUMO.
 
 ## Findings and how solid they are
 
@@ -66,24 +77,51 @@ answer yet. The PRs with the code and the experiments have no recorded reviews.
 | The car constant is poorly determined: the car share hardly responds around the calibrated value | Verified; the ceiling explanation was not supported | same, D |
 | Without taste variation bike and ride are near-perfect substitutes, so their constants are a statistical fit, not behaviour | Verified | [first calibration](experiments/2026-12-14-asc-calibration.md) |
 
-### The best run so far
+### Car volumes (2026-12-28, 10%, three fresh seeds)
 
-Run `g-s1202-s3001` (10%, one seed, no taste variation, constants from factor 0.016), judged by the fixed rules of
-`wroclaw-calib report`:
+All from [the experiment](experiments/2026-12-28-car-volumes.md), with the temporary plans.
 
-| Question | Verdict |
+| Finding | Status |
 |---|---|
-| Mode shares | OK, every mode within tolerance |
-| Car volumes at count points | **Do not use.** Too low at Ring 3 (the held-out area) and at the cordon, both outside the accepted band of 0.8–1.25 |
-| Hourly profile of cars | **Caution** for departure times against the survey. At the count points far too few cars between the two peaks |
-| Car demand for SUMO | **Do not use**, because of the counts |
+| Between the peaks the counted traffic is missing from the plans, and from the KBR survey as well | Verified: the survey's own trips, assigned to the network, leave most of the gap |
+| Part of the peak excess in the centre came from streets at the speed limit and free parking | Verified |
+| The background `bg5` changed its nature from hour to hour, because hours were fitted independently and only through traffic still had room at the peaks | Verified, reproduced exactly. Its agreement at the peaks is not evidence for the model |
+| The new background has a steady mix; in the anchor hours (9–13, 19–20) areas and the held-out Ring 3 meet the criterion | Verified on three fresh seeds. The steady mix holds almost by construction |
+| With it the car share is too low and pt too high | Verified on each seed. Depends on the assumed background at the peaks; constants deliberately not recalibrated |
+| Residents and visitors alone are too many on Ring 1 at 6:00 and 7:00 | Verified. Elsewhere the excess depends on the assumed background |
+| Cause of that excess | **Unknown.** Timing alone does not explain it; the number of trips or their destinations must be part of it. The plans follow the survey, so its expansion needs a check ([lead](#lead-the-population-behind-the-survey)) |
+| Share of through traffic | **Unknown**: the counts cannot tell. 10% is assumed; Ring 1 and Ring 2 hardly react to it |
+| Wrong matches of count points are not the main cause | Supported: ratios hardly change without the suspicious ones; nobody has checked them by hand |
+| Volumes on single streets | **Do not use**: many points are far from their count |
 
-How far to trust these verdicts: count points are matched to links automatically and nobody has checked the matches;
-each point was counted on one day only; the limits for departure times are our convention.
+Verdicts of `wroclaw-calib report` for a run with the new background: shares, volumes, durations and car demand for SUMO **Do not use**; departure times and
+distances Caution. Volumes are judged per area and hour, so a good sum over the day no longer hides a bad peak. The demand is not ready while one hour in one
+area is not usable or the shares miss their tolerance.
 
-Why volumes are too low: **unknown**. Hypotheses: traffic that the plans lack (through traffic, business
-trips, and residents leaving the city: no resident trip in the current plans touches an `outside` activity), survey
-under-reporting of midday trips, routes that avoid the counted roads, and wrong matches.
+### Lead: the population behind the survey
+
+**Hypothesis:** the plans have too many car trips because the survey is expanded to residents who drive less than the respondents. The figures were
+checked in the published KBR reports on 2026-12-28; the hypothesis is not tested.
+
+| | KBR 2018 | KBR 2024 | Growth | Source |
+|---|---|---|---|---|
+| Trips of residents per day | 1,063,650 | 1,397,390 | 31% | Report II 2024 (stage III), p. 49 |
+| Residents aged 6 or more | 635,701 | 838,476 | 32% | stage VI synthesis 2018; Report I 2024, table 3.1 |
+| Trips per person | 1.7 | 1.7 | none | Report II 2024, table 2.5 |
+
+- **The growth in trips is the growth of the population base.** Trips per person did not change.
+- **The 2024 base is an estimate of the University of Wrocław**: 893,506 residents of all ages at the end of 2022, against 674,079 by GUS, so about 220
+  thousand more ([city](https://www.wroclaw.pl/dla-mieszkanca/wroclaw-ma-ponad-893-tysiace-mieszkancow)). It includes people who are not registered.
+- **The 2018 base is an estimate too**, from mobile phone data (567,532 by the PESEL register). Part of the growth may be a change of method, not of the city.
+- **Weights** use household size, sex and age, by transport zone (Report I, 3.2.3; Report II, 2.3). Car ownership, nationality and registration are not
+  mentioned there, although the questionnaire asks for all three.
+- **Persons and households have different bases**: persons the estimate, households about the number of GUS (annex 2.2), 284.6 thousand with 2.3 persons
+  each (Report II, p. 13), so room for some 655 thousand people. The added residents bring trips, but no households or cars. This is probably how
+  0.8 cars per household become only 266 per 1,000 residents (p. 14).
+- **Foreigners** are a far smaller share of the respondents (annex 2.2) than of the city in its
+  [2022 estimate](https://www.wroclaw.pl/dla-mieszkanca/ilu-ukraincow-zyje-we-wroclawiu-raport), which dates from the first weeks of the war.
+- **Unknown:** whether the added residents drive like the respondents. If they drive less, there are too many car trips all day, not only at the
+  peaks, and the background between the peaks is then too small.
 
 ## Where numbers come from
 
@@ -93,7 +131,7 @@ under-reporting of midday trips, routes that avoid the counted roads, and wrong 
 | **Not taken from Berlin**, so its constants do not fit our model and serve only as a start | daily costs, `performing`, income dependence, its taste variation and random error; `marginalUtilityOfMoney` is the MATSim default |
 | **Author of the synthetic population** | plans, households, network; teleport speeds, storage capacity and strategy weights in the config |
 | **Ours** | step rule, tolerance min(1 pp, 10% of target), annealing shape 0.1 (Berlin: 0.01), `brainExpBeta` 0.5, sigma, verdict rules |
-| **KBR 2024** | mode-share targets (microdata), traffic counts (annex 3.3) |
+| **KBR 2024** | mode-share targets and the level of the parking charge (microdata), traffic counts and the background cars fitted to them (annex 3.3), street speeds (annex 3.11) |
 
 According to the code headers no Berlin code was copied, only numbers and patterns. MATSim here is 2025.0-PR3653,
 older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade first.
@@ -101,8 +139,10 @@ older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade firs
 ## Open questions and risks
 
 - **Plans and network are not final.** No date is known for final versions.
-- **Traffic from outside** covers only survey respondents from the surroundings. It has not been calibrated to the
-  cordon counts, and these visitors cannot change mode.
+- **Background cars** have no known purpose, cannot change mode and absorb every other error of the model. They are tied to the plans, the network and the
+  constants, and must be fitted again after any change of these.
+- **The population base** may give too many car trips, see the [lead](#lead-the-population-behind-the-survey). It would affect the targets and the plans alike.
+- **Traffic from outside** in the plans covers only survey respondents from the surroundings; the rest is background cars. These visitors cannot change mode.
 - **Passengers (`ride`) put no car on the road**, so SUMO needs an explicit rule for them. The same holds for pt vehicles.
 - **Outputs exist on one computer.** Constants, targets and the 623 runs of 2026-12-22 are not backed up by this repository.
 - **No CI and no independent review.** Tests run only when someone starts them.
@@ -116,15 +156,16 @@ older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade firs
 
 Proposed order, not yet agreed by the team.
 
-1. **Explain the missing car traffic.** Check the matches at Ring 3 and the cordon by hand, then see how much of the gap
-   is demand that the plans lack. The answer decides what to ask for in the final plans.
-2. **Get final plans and the final network**, including residents' trips out of the city and a decision on through traffic.
-3. **Make pt and ride times realistic** (access, waiting, speed, or pt from the timetable). This moves the constants, so it
-   comes before the next calibration.
-4. **Fix the calibration settings:** confirm factor 0.016 with more chains and seeds at 10%; choose sigma.
-5. **Recalibrate, then judge at 10%** on several seeds with `evaluate`, `validate` and `report`.
-6. **Export to SUMO** once the car-demand verdict is at least "Caution". The link mapping and the format can be designed
-   earlier, in parallel.
+1. **Ask the KBR authors about the population**: why persons and households have different bases, whether the weights considered car ownership, foreigners
+   or unregistered residents, how 2018 and 2024 compare, and whether trips can be expanded to the GUS population for comparison.
+2. **Get ITS data for 2024 with detector occupancy** to settle the peaks. Occupancy tells a street with little traffic from a jammed one, which
+   the counts alone cannot. Then choose between peak-low and peak-high, or replace both, and refit the background (correction taken from a run with
+   the new background). Recalibrate the constants only after that.
+3. **Build the SUMO handoff on 10–13**: format, link mapping, area totals. It needs no answer about the peaks, but nothing from it holds for single streets.
+4. **Get final plans and the final network.** Ask for: destinations at realistic
+   distances, residents' trips out of the city, midday and business trips, and a decision on through traffic. The last three make the background smaller.
+5. **Repeat with the final inputs**: `network`, realistic pt and ride times (`extraTravelTime`, see [T](experiments/2026-12-28-car-volumes.md)), calibration
+   (choose sigma first), `background`, then judge at 10% on several fresh seeds. Check the suspicious count points by hand before that, Ring 1 and the cordon first.
 
 ## Keeping this file current
 
