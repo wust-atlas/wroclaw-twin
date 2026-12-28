@@ -1,0 +1,72 @@
+# Car volumes against the KBR 2024 counts: where the gap comes from and how far it can be closed (2026-12-28)
+
+Status: **running**. The criteria below were committed before the runs they judge. Later sections say when and why they were added.
+
+Figures derived from the KBR microdata, the KBR drive records, the counts and the run reports are not in this file. They are in
+`runs/car-volumes-2026-12-28/` on the machine that made the runs.
+
+## Why
+
+In the best run so far (`g-s1202-s3001`, 10%) mode shares match KBR but volumes at the count points do not, and
+the mismatch changes sign: too many cars in the centre in the morning peak, far too few everywhere between the
+peaks. No single factor can repair that. SUMO cannot use the car demand until it is explained.
+
+## Diagnosis before any new run
+
+Done on the existing run and with a static hourly assignment (same network, same trips, 4-6 iterations with a BPR curve).
+A static assignment is good for ranking causes and not for final volumes.
+
+| Candidate | Test | Finding |
+|---|---|---|
+| Wrong matches | ratios without doubtful matches; links used twice; counted flow against link capacity | small. A few matches are wrong (one-way streets, capacity far below the count), without a common direction |
+| Hours rebuilt from routes | compare with the hourly link volumes that MATSim writes itself | to be checked in the first run |
+| Network speeds | measured drives from KBR annex 3.11 against the speed in the network on the same sections | **large in the centre.** The network lets cars drive at the speed limit everywhere. Measured daytime speeds fall far below the limit in the centre and are close to it at the edge of the city |
+| Routes through the centre | origin and destination of the cars on the Ring 1 count links | more than half of the morning traffic there neither starts nor ends in the centre |
+| Car trips to the centre | destination zones of residents' car trips, model against microdata | too many car trips end in the centre; trips by public transport do not. The model has no reason not to park there |
+| Trip lengths | mean straight-line distance per hour, model against microdata | midday car trips are too short, and all trips are somewhat too short. Survey lengths would still leave most of the midday gap |
+| Demand missing from the plans | assign the car trips of the survey itself instead of the plans | **the main cause between the peaks.** The survey has as few midday car trips as the plans, so even a perfect copy of the survey would miss most of the counted midday traffic |
+
+## Changes, in the order in which they are tested
+
+1. **N, network speeds.** `wroclaw-calib network` writes a copy of the network in which streets with a limit up to 70 km/h
+   get the limit times a factor that depends on the distance to the centre: up to 2.5 km, 2.5-5 km, further out. The factor is the
+   median over the measured sections (weekdays 9:00-14:00) of measured speed / network speed, at most 1. The counts are not used.
+2. **P, parking in the centre.** Residents pay a charge for each arrival by car within 1.5 km of the centre, except at home
+   (`centreParking`, off by default). The charge is set so that the share of residents' car trips ending in the centre zones
+   equals the one in the microdata. The counts are not used.
+3. **Constants** recalibrated to the mode shares with the present step rule, on top of N and P.
+4. **B, background cars.** Whatever is still missing at the counts is filled by a separate car demand (`backgroundDemand`,
+   subpopulation `background`, off by default), made by `wroclaw-calib background`.
+
+### How B is fitted
+
+- It is a **statistical fit to counts**. It does not say who drives or why, and it must not be read as survey-based demand.
+- Candidate trips: between cells of a 1 km hexagon grid (weight: number of activities of residents there, decreasing with distance), and between the
+  cordon count points and the cells or each other. One agent makes one trip, with a random departure time within its hour.
+- Routes and the time to reach each count point come from the link travel times of the previous simulation.
+- The trips per pair and hour (5:00-20:59) are scaled to fit the residual (count minus simulated residents and visitors), with a penalty for moving
+  away from the starting pattern. Where residents alone exceed the count the residual is negative, and B can only be zero there.
+- **Saturated hours:** where counted cars and vans reach 90% of the link capacity, the count is a lower bound. A model value
+  above it costs nothing.
+- **Ring 3 is not used** in the fit, in the choice of any parameter, or in the decision when to stop.
+- 20% of the other count points, drawn once with a fixed seed and stratified by area, are left out to choose the strength of the penalty. The final fit uses all
+  calibration points.
+
+## Criteria
+
+For the final configuration, 10% sample, mean over at least three seeds that were not used in the fit or in the calibration.
+"In the band" is model / count within 0.8-1.25, the band already used by `wroclaw-calib report`.
+
+- **K1, shares:** every mode of the residents within min(1 pp, 10% of target).
+- **K2, volumes by hour and area:** for each of the four calibration areas (cordon, Ring 1, Ring 2, outside the rings) at least 13 of the 15 hours
+  6:00-20:59 are in the band. Four areas, judged one by one.
+- **K3, held-out area:** Ring 3 has at least 12 of the 15 hours in the band. Reported whatever it is; nothing is changed because of it.
+- **K4, held-out points:** in the static fit, the error at the left-out 20% of points falls against no background at all.
+- **K5, no gridlock:** fewer than 1% of car trips have not arrived by the end of the simulated day.
+- **K6, stability:** the ratios of K2 differ between seeds by less than 0.05.
+
+Reported without a criterion: the share of directions and hours with GEH below 5, the size of B against residents' car traffic, the
+hours in which residents alone exceed the count, mean speeds and distances.
+
+If K2 fails in hours where residents alone already exceed the counts, B cannot repair it. That is then reported as a limit of the
+present plans and not tuned away.
