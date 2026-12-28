@@ -47,6 +47,14 @@ runów jednocześnie, każdy na jednym wątku, wykorzystuje procesor lepiej niż
 Zróżnicowanie preferencji: `--config:tasteVariation.sigma=1.0` daje każdemu mieszkańcowi własne odchylenie
 N(0, sigma) od stałych środków transportu. Domyślnie wyłączone (`sigma` 0).
 
+Dodatki do modelu, wszystkie domyślnie wyłączone:
+
+| Moduł | Co robi |
+|---|---|
+| `centreParking` | opłata za każdy przyjazd autem do koła w centrum, poza domem (`cost`, `centreX`, `centreY`, `radius`) |
+| `backgroundDemand` | **eksperymentalne:** dokłada auta tła z pliku `plansFile` jako osobną subpopulację `background`; plik robi `wroclaw-calib background` |
+| `extraTravelTime` | stały dodatek minut do podróży teleportowanych, np. `--config:extraTravelTime.minutes=pt:20,ride:10` |
+
 ## 4. Sprawdzenie wyniku
 
 ```bash
