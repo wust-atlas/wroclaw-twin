@@ -51,6 +51,9 @@ A static assignment is good for ranking causes and not for final volumes.
 - **Ring 3 is not used** in the fit, in the choice of any parameter, or in the decision when to stop.
 - 20% of the other count points, drawn once with a fixed seed and stratified by area, are left out to choose the strength of the penalty and the distance decay (two values). The final fit uses all
   calibration points.
+- The totals per area and hour count as extra observations with ten times the weight of a single count. Added after the first static fit
+  and before any run with B: the penalty pulled every point down a little, so whole areas came out too low. The price is a somewhat
+  larger error at the left-out points.
 - Count points with a doubtful match are left out of the fit but stay in K2.
 - When a run with B is fitted again, the difference between the volumes of B in the simulation and in the fit is added to the
   residual, because simulated cars do not all take the shortest path.
