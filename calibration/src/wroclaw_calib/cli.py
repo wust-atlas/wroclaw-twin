@@ -92,6 +92,12 @@ def main(argv=None):
     )
     vo.add_argument("--out", help="folder for the tables (default: only print)")
     vo.add_argument("runs", nargs="+", help="runs that differ only by seed")
+    bg = sub.add_parser(
+        "background",
+        help="EXPERIMENTAL: fit a separate background car demand to what a run misses at the counts",
+    )
+    bg.add_argument("run_dir")
+    bg.add_argument("--out", required=True, help="new folder for the plans and the fit")
     a = ap.parse_args(argv)
     s = settings.load(a.config)
     if a.cmd == "targets":
@@ -187,6 +193,18 @@ def main(argv=None):
             if a.out:
                 Path(a.out).mkdir(parents=True, exist_ok=True)
                 table.to_csv(Path(a.out) / f"{name}.csv", index=False)
+    elif a.cmd == "background":
+        import sys
+
+        from .background import build as build_background
+
+        info = build_background(
+            s,
+            a.run_dir,
+            a.out,
+            progress=lambda m: print(m, file=sys.stderr),
+        )
+        print(json.dumps(info, indent=2))
     elif a.cmd == "study":
         trajectory = s.path(s["calibration"]["workdir"]) / "trajectory.csv"
         if s["calibration"]["method"] == "step_rule":
