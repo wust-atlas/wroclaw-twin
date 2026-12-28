@@ -76,3 +76,17 @@ hours in which residents alone exceed the count, mean speeds and distances.
 
 If K2 fails in hours where residents alone already exceed the counts, B cannot repair it. That is then reported as a limit of the
 present plans and not tuned away.
+
+## T. Realistic pt and ride times (separate experiment)
+
+Written before its runs; run only after the car volumes are settled, on top of the final configuration, so that the effects do not mix.
+
+`pt` and `ride` are teleported at a fixed speed without access, waiting or egress. `extraTravelTime` (off by default) adds a fixed number
+of minutes per trip. The minutes and the speed of each mode come from a weighted least-squares line through the KBR trips of the
+residents, reported duration against straight-line distance (trips inside one zone left out). The constants are then recalibrated. Nothing is fitted to the counts,
+and the background cars stay as they are.
+
+- **T1:** mean duration of pt and of ride, model / KBR, within 0.8-1.25.
+- **T2:** mode shares within tolerance after recalibration.
+- **T3:** the share of trips in the wrong distance band rises by no more than 0.05 for any mode.
+- **T4:** the volumes still meet whatever K2 met before.
