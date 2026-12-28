@@ -1,4 +1,4 @@
-"""Write a runreport.Report as SimWrapper dashboards: tabs in Polish about one run.
+"""Write a runreport.Report as SimWrapper dashboards: seven tabs in Polish about one run.
 
 Layout of the output folder (by default the run directory):
   dashboard-calib-1.yaml ... one per tab
@@ -10,9 +10,12 @@ Open the folder with `simwrapper here` (bundled site) and browse to it.
 
 from __future__ import annotations
 
+import json
+import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -31,14 +34,23 @@ COLORS = [
     "#6a4ce2",
     "#ec4647",
 ]
-MODEL, KBR = "#257de0", "#8a8a8a"
+MODEL, VISITORS, KBR = "#257de0", "#9cc7f5", "#8a8a8a"
+GREY = "#666666"
 ICON = {
     verdict.OK: "✅",
     verdict.CAUTION: "⚠️",
     verdict.UNKNOWN: "❔",
     verdict.BAD: "⛔",
 }
+CENTER = [17.03, 51.11]
 SMALL_SAMPLE = 0.05  # below it the report warns about single hours and links
+# Colours of the maps: limits, and one colour more than limits.
+RATIO = ([0.5, 0.8, 1.25, 2.0], ["#2166ac", "#92c5de", "#4d4d4d", "#f4a582", "#b2182b"])
+_BLUES = ["#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c", "#08306b"]
+DENSITY = ([300, 1000, 2000, 4000, 8000], _BLUES)
+DAY = ([1000, 3000, 6000, 10000, 15000], _BLUES)
+HOUR = ([100, 300, 600, 1000, 1500], _BLUES)
+LOAD = ([25, 50, 75, 100], ["#ffffb2", "#fecc5c", "#fd8d3c", "#f03b20", "#7a0177"])
 
 
 class Writer:
@@ -60,6 +72,19 @@ class Writer:
     def table(self, name: str, df: pd.DataFrame) -> str:
         """For a table panel, which fails on empty cells."""
         return self.csv(name, df.astype(object).where(df.notna() & (df != ""), "-"))
+
+    def geojson(self, name: str, features: list[tuple[str, dict, dict]]) -> str:
+        """`features`: id, geometry (EPSG:4326), properties."""
+        rel, path = self._path(name)
+        doc = {
+            "type": "FeatureCollection",
+            "features": [
+                {"type": "Feature", "properties": {"id": i, **p}, "geometry": g}
+                for i, g, p in features
+            ],
+        }
+        path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        return rel
 
 
 # ---------------------------------------------------------------- panels
@@ -111,6 +136,59 @@ def _plot(
         },
         **extra,
     }
+
+
+def _map(
+    title: str,
+    description: str,
+    shapes: str,
+    values: str,
+    color: tuple[str, str, tuple],
+    size: tuple[str, str, float] | None = None,
+    height: float = 11,
+    **extra,
+) -> dict:
+    """Map of a GeoJSON file joined by `id` with a CSV.
+
+    Give it a subtab of its own: next to plots SimWrapper 4.9 leaves the map blank.
+
+    `color`: what is coloured (fill, lineColor), the column, (limits, colours).
+    `size`: what is sized (lineWidth; radius has no effect in SimWrapper 4.9), the column, the divisor.
+    """
+    what, column, (limits, colors) = color
+    ramp = {
+        "ramp": "Viridis",  # required, but fixedColors are used
+        "steps": len(colors),
+        "breakpoints": ", ".join(map(str, limits)),
+    }
+    source = {"dataset": "v", "join": "id"}
+    display = {
+        what: {**source, "columnName": column, "colorRamp": ramp, "fixedColors": colors}
+    }
+    if size:
+        display[size[0]] = {**source, "columnName": size[1], "scaleFactor": size[2]}
+    return {
+        "type": "map",
+        "title": title,
+        "description": description,
+        "height": height,
+        "center": CENTER,
+        "zoom": 10.5,
+        "shapes": {"file": shapes, "join": "id"},
+        "datasets": {"v": {"file": values, "join": "id"}},
+        "display": display,
+        **extra,
+    }
+
+
+def _wgs(x, y) -> tuple[np.ndarray, np.ndarray]:
+    """EPSG:2180 metres to longitude and latitude."""
+    from pyproj import Transformer
+
+    lon, lat = Transformer.from_crs(2180, 4326, always_xy=True).transform(
+        np.asarray(x, float), np.asarray(y, float)
+    )
+    return lon.round(6), lat.round(6)
 
 
 def _pair(x: str, kbr: str, model: str, kind: str = "bar") -> list[dict]:
@@ -320,6 +398,210 @@ def _hours_tab(rep: Report, w: Writer) -> tuple:
     )
 
 
+def _missing_hours(rep: Report) -> list[str]:
+    """When of the day the model is furthest from the counts, both ways; one bullet or none."""
+    if rep.count_hours is None:
+        return []
+    h = rep.count_hours.dropna(subset=["simulated"])
+    h = h[h.hour.between(6, 19)].groupby("hour")[["counted", "simulated"]].sum()
+    share = (h.simulated / h.counted.where(h.counted > 0)).dropna()
+    if share.empty:
+        return []
+    lo, hi = share.idxmin(), share.idxmax()
+    return [
+        f"- **O której brakuje aut:** między 6:00 a 20:00 najmniej w stosunku do pomiaru jest o {_hour(lo)} "
+        f"(model / pomiar {_n(share[lo])}), najwięcej o {_hour(hi)} ({_n(share[hi])})."
+    ]
+
+
+def _counts_tab(rep: Report, w: Writer) -> tuple | None:
+    if rep.count_directions is None:
+        return None
+    d, h, a = rep.count_directions, rep.count_hours, rep.count_areas
+    ok = d.dropna(subset=["simulated"])
+
+    # one circle per point: both directions together
+    p = ok.groupby("point_id").agg(
+        area=("area", "first"),
+        x=("x2180", "first"),
+        y=("y2180", "first"),
+        counted=("counted", "sum"),
+        simulated=("simulated", "sum"),
+    )
+    p = p[p.counted > 0]
+    # not lon and lat of counts.csv: those are rounded to about 1 km
+    p["lon"], p["lat"] = _wgs(p.x, p.y)
+    p["ratio"] = (p.simulated / p.counted).round(2)
+    shapes = w.geojson(
+        "counts/points.geojson",
+        [
+            (
+                r.Index,
+                {"type": "Point", "coordinates": [r.lon, r.lat]},
+                {
+                    "obszar": r.area,
+                    "auta_KBR": round(r.counted),
+                    "auta_model": round(r.simulated),
+                    "model_do_KBR": r.ratio,
+                },
+            )
+            for r in p.itertuples()
+        ],
+    )
+    values = w.csv(
+        "counts/points.csv",
+        p.reset_index().rename(columns={"point_id": "id", "ratio": "model_do_KBR"})[
+            ["id", "model_do_KBR"]
+        ],
+    )
+
+    datasets, traces = {}, []
+    top = float(max(ok.counted.max(), ok.simulated.max())) if len(ok) else 1.0
+    for i, (area, x) in enumerate(ok.groupby("area")):
+        key = f"a{i}"
+        datasets[key] = w.csv(
+            f"counts/scatter_{i}.csv",
+            x.assign(label=x.point_id + " " + x.src + "-" + x.dst)[
+                ["counted", "simulated", "label"]
+            ].round(0),
+        )
+        traces.append(
+            {
+                "x": f"${key}.counted",
+                "y": f"${key}.simulated",
+                "text": f"${key}.label",
+                "type": "scatter",
+                "mode": "markers",
+                "name": area,
+                "marker": {"color": COLORS[i % len(COLORS)], "size": 7, "opacity": 0.8},
+            }
+        )
+    line = {"color": GREY, "width": 1, "dash": "dash"}
+    scatter = {
+        "type": "plotly",
+        "title": "Każdy punkt i kierunek",
+        "description": "auta w godzinach pomiaru; na przerywanej linii model = pomiar",
+        "height": 9,
+        "datasets": datasets,
+        "traces": traces,
+        "layout": {
+            "xaxis": {"title": "pomiar KBR"},
+            "yaxis": {"title": "model"},
+            "shapes": [
+                {"type": "line", "x0": 0, "y0": 0, "x1": top, "y1": top, "line": line}
+            ],
+        },
+    }
+
+    hourly = (
+        h.dropna(subset=["simulated"])
+        .groupby(["area", "hour"])[["counted", "simulated"]]
+        .sum()
+    )
+    profiles = []
+    for i, area in enumerate(a.area):
+        rel = (
+            w.csv(f"counts/hours_{i}.csv", hourly.loc[area].reset_index().round(0))
+            if (area in hourly.index.get_level_values(0))
+            else None
+        )
+        if rel:
+            profiles.append(
+                _plot(
+                    area,
+                    rel,
+                    _pair("hour", "counted", "simulated", "line"),
+                    "godzina",
+                    "auta na godzinę",
+                    height=4.5,
+                )
+            )
+
+    areas = pd.DataFrame(
+        {
+            "Obszar": a.area,
+            "Punkty": a.points,
+            "Kierunki": a.directions,
+            "Dopasowane": a.matched,
+            "Wątpliwe": a.doubtful,
+            "Auta KBR": a.counted.round().astype(int),
+            "Auta model": a.simulated.round().astype(int),
+            "Model / KBR": a.ratio.round(2),
+            "Korelacja": a["corr"].round(2),
+        }
+    )
+    table = pd.DataFrame(
+        {
+            "Punkt": d.point_id,
+            "Obszar": d.area,
+            "Z": d.src,
+            "Do": d.dst,
+            "Godziny pomiaru": d.hours,
+            "Auta KBR": d.counted.round(),
+            "Auta model": d.simulated.round(),
+            "Model / KBR": d.ratio.round(2),
+            "Odcinek": d.link,
+            "Odległość [m]": d.dist_m.round(1),
+            "Uwagi": d.doubt,
+        }
+    ).sort_values(["Obszar", "Punkt", "Z"])
+    note = [
+        f"Porównanie z pomiarami ruchu KBR: tylko **auta osobowe**, tylko godziny, w których liczono. "
+        f"Dopasowano {len(ok)} z {len(d)} kierunków.",
+        "",
+        "- **Ring 3** to zbiór walidacyjny. Do pomiarów na razie niczego nie kalibrowano, więc niezależne są wszystkie punkty.",
+        "- Punkty przypisano do odcinków sieci automatycznie, po odległości i kierunku. **Nikt nie sprawdził tego ręcznie.** "
+        "Wątpliwe dopasowania są oznaczone w tabeli i wliczone do sum.",
+        "- Rozkład na godziny jest odtworzony z tras i czasów przejazdu, więc przy pełnych godzinach auto może trafić do sąsiedniej. "
+        f"Sumy dobowe na odcinkach różnią się od wyników MATSim o {_n(100 * rep.link_mismatch)}%.",
+        "- Pomiar pochodzi zwykle z jednego dnia.",
+    ]
+    note += _missing_hours(rep)
+    hours = {f"hours{i}": profiles[i : i + 2] for i in range(0, len(profiles), 2)}
+    return (
+        {
+            "title": "Punkty pomiarowe",
+            "description": "Natężenie ruchu aut, model i pomiary KBR",
+        },
+        {
+            "top": [
+                _text("Jak czytać", note),
+                _table(
+                    "Obszary",
+                    w.table("counts/areas.csv", areas),
+                    "sumy z dopasowanych kierunków",
+                    height=5.5,
+                    width=1.3,
+                ),
+            ],
+            "map": [
+                _map(
+                    "Model / pomiar w punktach",
+                    "niebieski: w modelu za mało aut; szary: 0,8-1,25; czerwony: za dużo; "
+                    "oba kierunki razem, po kliknięciu liczby aut",
+                    shapes,
+                    values,
+                    ("fill", "model_do_KBR", RATIO),
+                )
+            ],
+            "scatter": [scatter],
+            **hours,
+            "table": [
+                _table(
+                    "Wszystkie punkty i kierunki",
+                    w.table("counts/directions.csv", table),
+                    height=12,
+                )
+            ],
+        },
+        [
+            {"title": "Obszary i godziny", "rows": ["top", "scatter", *hours]},
+            {"title": "Mapa punktów", "rows": ["map"]},
+            {"title": "Wszystkie punkty", "rows": ["table"]},
+        ],
+    )
+
+
 def _distance_tab(rep: Report, w: Writer) -> tuple:
     d = rep.distance[rep.distance["mode"] != "all"]
     rel = w.csv("distance.csv", d.drop(columns="run").round(2))
@@ -412,6 +694,209 @@ def _distance_tab(rep: Report, w: Writer) -> tuple:
     )
 
 
+def _hex_map(rep: Report, w: Writer, end: str, title: str) -> dict:
+    d = rep.trip_ends[end]
+    size = _hex_size(d)
+    corners = math.pi / 3 * np.arange(7)
+    features, rows = [], []
+    for i, r in enumerate(d.itertuples()):
+        lon, lat = _wgs(r.x + size * np.sin(corners), r.y + size * np.cos(corners))
+        ring = np.column_stack([lon, lat]).tolist()
+        features.append(
+            (
+                str(i),
+                {"type": "Polygon", "coordinates": [ring]},
+                {"przejazdy": round(r.trips)},
+            )
+        )
+        rows.append({"id": str(i), "przejazdy_na_km2": round(r.per_km2)})
+    return _map(
+        title,
+        "przejazdy autem na km² w dobie, mieszkańcy i przyjezdni, cała populacja",
+        w.geojson(f"sumo/{end}.geojson", features),
+        w.csv(f"sumo/{end}.csv", pd.DataFrame(rows)),
+        ("fill", "przejazdy_na_km2", DENSITY),
+    )
+
+
+def _hex_size(hexagons: pd.DataFrame) -> float:
+    """Circumradius (m) of the hexagons, from their count and density."""
+    if hexagons.empty:
+        return 0.0
+    r = hexagons.iloc[0]
+    return math.sqrt(r.trips / r.per_km2 * 1e6 / (1.5 * math.sqrt(3)))
+
+
+def _sumo_tab(rep: Report, w: Writer) -> tuple:
+    dep = rep.departures.set_index("hour")
+    car = rep.hours[rep.hours["mode"] == "car"].set_index("hour")
+    out = pd.DataFrame(
+        {
+            "hour": dep.index,
+            "residents": dep.get(rep.resident, pd.Series(0, index=dep.index)),
+            "visitors": dep.drop(columns=rep.resident, errors="ignore").sum(axis=1),
+            "kbr": car.kbr_trips,
+        }
+    ).round(0)
+    top = rep.on_road.loc[rep.on_road.cars.idxmax()]
+    status = {v.aspect: v for v in rep.verdicts}["Gotowość popytu na auta dla SUMO"]
+    on_net = ", ".join(rep.mode_facts[rep.mode_facts.on_network]["mode"]) or "żaden"
+    off_net = ", ".join(rep.mode_facts[~rep.mode_facts.on_network]["mode"]) or "żaden"
+    gaps = [
+        f"{ICON[status.status]} **{status.status}** ({status.result})",
+        "",
+        f"- **Na drogach są tylko: {on_net}.** Nie ma ciężarówek ani dostawczych. Poza siecią drogową: {off_net}.",
+    ]
+    if rep.count_areas is not None:
+        rows = ", ".join(
+            f"{r.area} {_n(r.ratio)}" for r in rep.count_areas.itertuples()
+        )
+        gaps.append(f"- **Natężenia, model / pomiar:** {rows}.")
+        gaps += _missing_hours(rep)
+    t = rep.distance.set_index("mode").dur_ratio.get("car")
+    if t is not None and pd.notna(t):
+        gaps.append(
+            f"- **Czas jazdy autem, model / KBR: {_n(t)}.** "
+            + (
+                "Przy zbyt krótkich przejazdach liczba aut w ruchu też może być zaniżona."
+                if t < 1
+                else ""
+            )
+        )
+    gaps += [
+        "- **Jeden seed.** Nie wiadomo, jak bardzo wynik zależy od losowości.",
+        "- **Brak granicy RING 2** w postaci pliku, więc nie policzono wjazdów do obszaru SUMO.",
+    ]
+    layout = {
+        "gaps": [_text("Braki przed przekazaniem do SUMO", gaps)],
+        "hours": [
+            _plot(
+                "Odjazdy autem w ciągu doby",
+                w.csv("sumo/departures.csv", out),
+                [
+                    _trace("bar", "hour", "residents", "mieszkańcy (model)", MODEL),
+                    _trace("bar", "hour", "visitors", "przyjezdni (model)", VISITORS),
+                    _trace("line", "hour", "kbr", "mieszkańcy (KBR)", KBR),
+                ],
+                "godzina",
+                "odjazdy na godzinę",
+                "cała populacja; KBR opisuje tylko mieszkańców, dla przyjezdnych nie ma porównania",
+                layout={"barmode": "stack"},
+                height=7,
+            ),
+            _plot(
+                "Auta w ruchu jednocześnie",
+                w.csv("sumo/on_road.csv", rep.on_road.round(0)),
+                [_trace("line", "time", "cars", "auta w ruchu (model)", MODEL)],
+                "",
+                "auta",
+                f"średnio w kwadransie, cała populacja; najwięcej: {top.cars:.0f} o {top.time}",
+                height=7,
+            ),
+        ],
+        "start": [_hex_map(rep, w, "start", "Skąd ruszają auta")],
+        "end": [_hex_map(rep, w, "end", "Dokąd jadą auta")],
+    }
+    subtabs = [
+        {"title": "Godziny i braki", "rows": ["gaps", "hours"]},
+        {"title": "Początki przejazdów", "rows": ["start"]},
+        {"title": "Końce przejazdów", "rows": ["end"]},
+    ]
+    return (
+        {
+            "title": "Popyt dla SUMO",
+            "description": "Ile aut, o jakiej porze, skąd i dokąd",
+        },
+        layout,
+        subtabs,
+    )
+
+
+def _map_tab(rep: Report, w: Writer) -> tuple:
+    d = rep.links[rep.links.day > 0]
+    ax, ay = (v.tolist() for v in _wgs(d.x0, d.y0))
+    bx, by = (v.tolist() for v in _wgs(d.x1, d.y1))
+    names = {
+        "day": "auta_doba",
+        "h07": "auta_7",
+        "h15": "auta_15",
+        "vc_pct": "procent_przepustowosci",
+    }
+    shapes = w.geojson(
+        "links.geojson",
+        [
+            (
+                link,
+                {"type": "LineString", "coordinates": [[a, b], [c, e]]},
+                {"godzina_szczytu": hour},
+            )
+            for link, a, b, c, e, hour in zip(
+                d.link, ax, ay, bx, by, d.peak_hour.tolist()
+            )
+        ],
+    )
+    values = w.csv(
+        "links.csv", d.rename(columns={"link": "id", **names})[["id", *names.values()]]
+    )
+
+    def panel(
+        column: str, title: str, description: str, width: float, colors: tuple
+    ) -> dict:
+        return _map(
+            title,
+            description,
+            shapes,
+            values,
+            ("lineColor", names[column], colors),
+            ("lineWidth", names[column], width),
+            height=12,
+        )
+
+    scaled = f"auta przeliczone na całą populację (x{1 / rep.sample:g}), mieszkańcy i przyjezdni"
+    hour = scaled + "; godziny odtworzone z tras"
+    low = ""
+    if rep.count_areas is not None:
+        a = rep.count_areas
+        low = f" Tu model daje łącznie {_n(100 * a.simulated.sum() / a.counted.sum(), 0)}% natężenia z pomiarów KBR."
+    caveats = [
+        "Mapa pokazuje najbardziej obciążoną godzinę każdego odcinka jako procent przepustowości. "
+        "**Nie używaj jej do wskazywania wąskich gardeł.**",
+        "",
+        "- **Przepustowości są domyślne**, z klasy drogi w OpenStreetMap. Nie uwzględniają sygnalizacji ani skrzyżowań, "
+        "a one zwykle ograniczają ruch w mieście.",
+        "- **Natężenia nie zgadzają się z pomiarami.**"
+        + low
+        + " Zgodność zależy też od pory dnia "
+        "(zakładka Punkty pomiarowe), więc niepewne jest zarówno obciążenie, jak i jego brak.",
+        "- **Brakuje pojazdów**: w modelu nie ma ciężarówek, dostawczych ani autobusów na jezdni.",
+        f"- **Mała próba**: jedno auto w symulacji to {1 / rep.sample:g} aut, więc na małych ulicach wynik skacze.",
+        "- **Wartości powyżej 100% są skutkiem odtwarzania godzin.** Symulacja nie przepuszcza więcej niż 100%. "
+        "Takie odcinki mają w symulacji kolejkę, a część aut przejeżdża nimi później, niż pokazuje mapa.",
+    ]
+    layout = {
+        "day": [panel("day", "Auta w dobie", scaled, 600, DAY)],
+        "h07": [panel("h07", "Auta 7:00-7:59", hour, 250, HOUR)],
+        "h15": [panel("h15", "Auta 15:00-15:59", hour, 250, HOUR)],
+        "note": [_text("Zanim spojrzysz na mapę", caveats)],
+        "vc": [
+            panel(
+                "vc_pct",
+                "Natężenie / przepustowość [%]",
+                "najbardziej obciążona godzina odcinka",
+                15,
+                LOAD,
+            )
+        ],
+    }
+    subtabs = [
+        {"title": "Doba", "rows": ["day"]},
+        {"title": "7:00", "rows": ["h07"]},
+        {"title": "15:00", "rows": ["h15"]},
+        {"title": "Natężenie / przepustowość", "rows": ["note", "vc"]},
+    ]
+    return {"title": "Mapa", "description": "Którędy jadą auta"}, layout, subtabs
+
+
 # ---------------------------------------------------------------- entry
 
 
@@ -427,7 +912,10 @@ def write(rep: Report, out: Path) -> list[Path]:
         _verdict_tab,
         _shares_tab,
         _hours_tab,
+        _counts_tab,
         _distance_tab,
+        _sumo_tab,
+        _map_tab,
     ]
     files = []
     for header, layout, *subtabs in filter(None, (tab(rep, w) for tab in tabs)):
