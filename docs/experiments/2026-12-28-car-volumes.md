@@ -177,7 +177,7 @@ So the good agreement at the peaks was partly bought with a background nobody wo
 - Trips = size (type, hour) x share (pair within its type). The shares do not change over the day.
 - Sizes of the other three types: a level per type times a profile between those of vans and cars. A small price on jumps between the two.
 - Levels and shares come only from the **anchor hours**, in which residents and visitors are below half of the counted cars in every area. In the
-  other hours the profile may go down to its lower limit and no further. The excess left at the peaks is therefore a cautious estimate.
+  other hours the profile may go down to its lower limit and no further. (Read the excess at the peaks as the upper end of a range, see the changes below.)
 - Ring 3 is not read, as before. Strength and distance decay are chosen on the same left-out points, in the anchor hours.
 
 ### Criteria
@@ -208,3 +208,29 @@ Static, on the executed routes of the residents and visitors, with the new backg
   brings every area, with Ring 3 only as a check, into the band. Separately: plans against the survey, trips by hour.
 - **Routes.** Routes move cars between areas and do not remove them. They cannot be the main cause if all areas are above the counts together.
   In addition: cheapest paths with the centre made twice as slow; how far does Ring 1 fall and what do the others gain?
+
+### Changes made after the static fit and before the fresh-seed runs
+
+Decided in a review of the static fit. At that time the new background had also been run on the calibration seeds 3001 and 3002, so those results
+were known. No run on a fresh seed had started. Where these points differ from the text above, they replace it.
+
+1. **The peak conflict is a range, not a cautious estimate.** Vans are a small part of the traffic inside the city, while the missing cars are most of it,
+   so vans are thin evidence for how the rest behaves in the morning. The missing cars could also be trips that residents did not
+   report and that nearly vanish at the peaks.
+   - *Lower end:* no background inside the city outside the anchor hours, so residents and visitors alone. Taken from the runs of the previous
+     version, whose peak background avoids the inner city.
+   - *Upper end:* the background at the lower edge of its profile, as fitted.
+   - The plans are called too high only where the lower end is above the band. Where only the upper end is, the answer depends on
+     an assumption nobody can check yet.
+   - At the cordon the background stays in both ends: it is measured there by direction.
+   - The cause tests are run at both ends.
+2. **Constants are not recalibrated**, although S2 failed on seeds 3001 and 3002: the car share is too low, because the assumed background slows the
+   peak. Recalibrating would build the effect of an assumption into the constants. Two recalibration runs had been started and were stopped
+   unfinished; they are not used. S2 is reported as it comes out.
+3. **S1 to S6 test the structure, not the use.** S1 holds almost by construction: the profile limits, the price on jumps and the balance of
+   trips in and out are part of the fit. Use for SUMO gets a verdict of its own per area and hour, all 15 hours included:
+   - *usable as an area total:* the ratio is in the band 0.8-1.25; outside the anchor hours at both ends of the range;
+   - *depends on the assumed background:* one end is in the band, or the band lies between the ends;
+   - *not usable:* both ends are outside, on the same side.
+   - The overall verdict cannot be "ready" while S2 fails, or while any area is not usable at a peak hour. Single streets are not covered.
+4. **Through traffic** stays at 10%. Its effect on the volumes of Ring 1 and Ring 2 with 0% and 30% is added (static).
