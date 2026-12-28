@@ -169,13 +169,13 @@ So the good agreement at the peaks was partly bought with a background nobody wo
 |---|---|---|
 | Inbound against outbound | cordon counts by direction, 24 h; report of stage III, table 3.7: 49.9% in, 50.1% out | as many background trips in as out over the day |
 | How the missing traffic varies over the day | annex 3.3 counts cars and vans by hour. Cars at the outer cordon, mostly drivers the survey does not cover, do not disappear at the peaks and lie mostly between the profiles of vans and cars | the profile of each type lies between vans and cars at the same kind of points |
-| Through traffic | none directly: there is no roadside interview. The survey has a few trips of outskirts residents across the city, too few for an estimate by hour | **assumption**: same profile limits as other cordon traffic; its level comes from the fit |
+| Through traffic | none directly: there is no roadside interview. The survey has a few trips of outskirts residents across the city, too few for an estimate by hour | **assumption**: 10% of the cars at the cordon, in every hour. The counts cannot tell: with any share from 0 to 30% the error at the left-out points is practically the same |
 | Who the missing drivers are inside the city | none | **assumption**: vans and cars limit the profile here as well |
 
 ### Changed fit
 
 - Trips = size (type, hour) x share (pair within its type). The shares do not change over the day.
-- Sizes: a level per type times a profile between those of vans and cars. A small price on jumps between the two.
+- Sizes of the other three types: a level per type times a profile between those of vans and cars. A small price on jumps between the two.
 - Levels and shares come only from the **anchor hours**, in which residents and visitors are below half of the counted cars in every area. In the
   other hours the profile may go down to its lower limit and no further. The excess left at the peaks is therefore a cautious estimate.
 - Ring 3 is not read, as before. Strength and distance decay are chosen on the same left-out points, in the anchor hours.
