@@ -82,6 +82,11 @@ def main(argv=None):
         "--out",
         help="new network file (default: calibration.network, the one that calibration uses)",
     )
+    vo = sub.add_parser(
+        "volumes", help="cars per area and hour against the counts, mean over runs"
+    )
+    vo.add_argument("--out", help="folder for the tables (default: only print)")
+    vo.add_argument("runs", nargs="+", help="runs that differ only by seed")
     a = ap.parse_args(argv)
     s = settings.load(a.config)
     if a.cmd == "targets":
@@ -166,6 +171,16 @@ def main(argv=None):
         if not out:
             raise SystemExit("calibration.network is empty: give --out")
         print(build(s, s.path(a.source), s.path(out)).round(3).to_string(index=False))
+    elif a.cmd == "volumes":
+        from pathlib import Path
+
+        from .volumes import compare
+
+        for name, table in compare(a.runs, s).items():
+            print(f"\n{name}\n{table.round(3).to_string(index=False)}")
+            if a.out:
+                Path(a.out).mkdir(parents=True, exist_ok=True)
+                table.to_csv(Path(a.out) / f"{name}.csv", index=False)
     elif a.cmd == "study":
         trajectory = s.path(s["calibration"]["workdir"]) / "trajectory.csv"
         if s["calibration"]["method"] == "step_rule":

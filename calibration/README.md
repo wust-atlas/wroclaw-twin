@@ -32,6 +32,7 @@ uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd wz
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
 uv run wroclaw-calib report <katalog_runu>  # raport SimWrapper o jednym runie
 uv run wroclaw-calib network                # sieć ze zmierzonymi prędkościami; wymagana przed calibrate i evaluate
+uv run wroclaw-calib volumes <katalog_runu>... [--out <katalog>]      # model / pomiar dla obszarów i godzin
 ```
 
 Ustawienia są w `configs/calibration.yaml`, parametry scoringu podawane do jara w `configs/base_params.yaml`.
