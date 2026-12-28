@@ -30,7 +30,7 @@ uv run wroclaw-calib evaluate --workdir runs/ocena --seeds 3001 3002 3003 3004 \
 uv run wroclaw-calib validate <katalog_runu>...   # odległości i czasy podróży względem KBR
 uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd względem celów
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
-uv run wroclaw-calib report <katalog_runu>  # raport SimWrapper o jednym runie
+uv run wroclaw-calib report <katalog_runu> [--low-run <katalog_runu>]  # raport SimWrapper o jednym runie
 uv run wroclaw-calib network                # sieć ze zmierzonymi prędkościami; wymagana przed calibrate i evaluate
 uv run wroclaw-calib volumes <katalog_runu>... [--out <katalog>]      # model / pomiar dla obszarów i godzin
 ```
@@ -87,7 +87,7 @@ wolniej. Domyślne ustawienie to nadal 0.01.
 ## Raport o jednym runie
 
 ```bash
-uv run wroclaw-calib report <katalog_runu> [--sample 0.1] [--out <katalog>]
+uv run wroclaw-calib report <katalog_runu> [--sample 0.1] [--low-run <katalog_runu>] [--out <katalog>]
 cd <katalog_runu> && simwrapper here        # adres wypisze polecenie, domyślnie http://localhost:8050
 ```
 
@@ -105,10 +105,19 @@ Odległości i czasy, Popyt dla SUMO, Mapa. Pliki trafiają do katalogu runu (`d
 
 - **Werdykty** wynikają z reguł w sekcji `report` pliku `configs/calibration.yaml`. Granice dla godzin odjazdów
   (5% i 10%) są przyjęte umownie.
+- **Gotowość dla SUMO** wynika z oceny każdego obszaru w każdej godzinie 6-20, według reguł z sekcji S
+  [opisu eksperymentu](../docs/experiments/2026-12-28-car-volumes.md). Suma doby nie ma znaczenia, więc nie ukryje złego szczytu.
+  Godzina *nadaje się*, gdy model / pomiar jest w zakresie 0,8-1,25 w obu scenariuszach tła, *zależy od tła*, gdy tylko w jednym
+  albo zakres leży między nimi, *nie nadaje się*, gdy oba są poza zakresem po tej samej stronie. Popyt nie jest gotowy, gdy choć jedna godzina
+  się nie nadaje albo udziały są poza tolerancją. Ocena dotyczy sum obszarów, nie ulic.
+- **Scenariusze tła w szczycie**: `szczyt-niski` (żadnych aut tła wewnątrz miasta) i `szczyt-wysoki` (tło jak w runie). Bez `--low-run`
+  pierwszy to ten sam run po odjęciu tła, więc jest zaniżony. `--low-run` bierze go z osobnego runu, który nie ma tła
+  wewnątrz miasta w szczycie; tak liczy sekcja S. Poza szczytem (`report.anchor_hours`) i na kordonie oba są równe.
+- **Okno 10-13** (`report.handoff_hours`) służy do budowy przekazania popytu do SUMO, tylko jako sumy obszarów.
 - **Przeliczenie na populację** bierze próbę z nazwy pliku planów (`plans_10pct`) albo z `--sample`. Nie bierze jej
   z `flowCapacityFactor`, bo ten bywa dostrajany osobno.
-- **Natężenia godzinowe** są odtworzone z tras i czasów przejazdu, bo runy kalibracyjne nie zapisują zdarzeń.
-  Sumy dobowe zgadzają się z `output_links`.
+- **Natężenia godzinowe** w punktach pomiarowych liczy MATSim, jeśli run zapisał linkstats. Bez nich, i zawsze na mapie, są
+  odtworzone z tras i czasów przejazdu, bo runy kalibracyjne nie zapisują zdarzeń. Sumy dobowe zgadzają się z `output_links`.
 - **Punkty pomiarowe** są przypisane do odcinków automatycznie, po odległości i kierunku. Nikt nie sprawdził tego
   ręcznie, a wątpliwe dopasowania są oznaczone.
 

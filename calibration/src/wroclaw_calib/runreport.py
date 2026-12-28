@@ -52,6 +52,8 @@ class Report:
     count_directions: pd.DataFrame | None
     count_hours: pd.DataFrame | None
     count_areas: pd.DataFrame | None
+    volume_ranges: pd.DataFrame | None  # see `volume_ranges`
+    hours_from_matsim: bool  # hourly volumes at the counts: MATSim's own, else rebuilt
 
 
 def sample_size(run_dir: Path, given: float | None = None) -> float:
@@ -220,6 +222,43 @@ def constants(cfg: Path, group: str) -> dict[str, float]:
 # ---------------------------------------------------------------- build
 
 
+def volume_ranges(
+    hours: pd.DataFrame, s, low: pd.DataFrame | None = None
+) -> pd.DataFrame:
+    """area, hour, counted, low, high, status: model / count at both ends of what the background cars may be.
+
+    `hours`: the `hours` table of counts.compare plus `background`, the background cars among the simulated.
+    `low`: the same for another run that has no background inside the city at the peaks. The residents of this run are
+    slowed down by its background and drive less, so without `low` the lower end is too low.
+    At the peaks nobody knows how many of the missing cars drive inside the city, so `low` leaves the background out there.
+    In the anchor hours it is fitted, and at the cordon it is measured: both ends are the sum. The anchor hours are
+    fixed in the YAML, not taken from the run: the background slows the residents down and would so widen its own anchor.
+    """
+    rules, (first, last) = s["report"], s["volumes"]["hours"]
+    names = pd.Index(sorted(hours.area.unique()), name="area")
+    every = pd.MultiIndex.from_product([names, range(first, last + 1)], names=["area", "hour"])  # fmt: skip
+
+    def sums(h):
+        g = h.dropna(subset=["simulated"]).groupby(["area", "hour"])
+        return g[["counted", "simulated", "background"]].sum().reindex(every).reset_index()  # fmt: skip
+
+    t = sums(hours)
+    quiet = t if low is None else sums(low)
+    counted = t.counted.where(t.counted > 0)
+    fixed = t.hour.isin(rules["anchor_hours"]) | t.area.isin(
+        s["targets"]["counts"]["gateway_areas"]
+    )
+    # rebuilt background against MATSim's own totals can be a little off
+    alone = (quiet.simulated - quiet.background).clip(lower=0)
+    t["high"] = t.simulated / counted
+    t["low"] = t.high.where(fixed, alone / counted)
+    t["status"] = [
+        verdict.hour_status(lo, hi, rules["ratio_band"])
+        for lo, hi in zip(t.low, t.high)
+    ]
+    return t[["area", "hour", "counted", "low", "high", "status"]]
+
+
 def link_table(lk: traffic.Links, scale: float) -> pd.DataFrame:
     """Volumes per link for the map; vc_pct is the busiest hour against the capacity in the network."""
     h = lk.hourly * scale
@@ -264,9 +303,27 @@ def _details(run_dir: Path, cfg: Path, info: dict, sample: float, s) -> list:
     ]
 
 
+def low_run_hours(run_dir: Path, s, counted: pd.DataFrame) -> pd.DataFrame:
+    """The `low` table of `volume_ranges` from a finished run."""
+    links, cars = background.read_run(run_dir, s)
+    own = background.counted_by_matsim(run_dir, links)
+    total = sum(cars.values()) if own is None else own
+    scale = 1 / sample_size(run_dir)
+    extra = cars.get(background.NAME, np.zeros((len(links), HOURS)))
+    _, h = counts.compare(counted, links, total, scale)
+    _, b = counts.compare(counted, links, extra, scale)
+    return h.assign(background=b.simulated)
+
+
 def build(
-    run_dir: Path, s, target_path: Path, sample: float | None = None, progress=print
+    run_dir: Path,
+    s,
+    target_path: Path,
+    sample: float | None = None,
+    progress=print,
+    low_run: Path | None = None,
 ) -> Report:
+    """`low_run`: run that gives the lower end of the volumes at the peaks, see `volume_ranges`."""
     run_dir, rules = Path(run_dir), s["report"]
     modes, tol, band = (
         list(s["modes"]),
@@ -314,20 +371,27 @@ def build(
         scorer._find(run_dir, "output_persons.csv.gz"), sep=";", low_memory=False
     )
     legs = traffic.read_car_legs(run_dir, everyone, s["population"]["column"])
-    lk = traffic.hourly_volumes(
-        traffic.read_links(run_dir),
-        legs,
-        traffic.selected_car_routes(scorer._find(run_dir, "output_plans.xml.gz")),
-    )
+    routes = traffic.selected_car_routes(scorer._find(run_dir, "output_plans.xml.gz"))
+    lk = traffic.hourly_volumes(traffic.read_links(run_dir), legs, routes)
 
     progress("punkty pomiarowe")
     count_file = Path(target_path).parent / "counts.csv"
-    directions = count_hours = areas = None
+    directions = count_hours = areas = ranges = None
+    own = background.counted_by_matsim(run_dir, lk.table)
     if count_file.exists():
+        counted = pd.read_csv(count_file)
         directions, count_hours = counts.compare(
-            pd.read_csv(count_file), lk.table, lk.hourly, scale
+            counted, lk.table, lk.hourly if own is None else own, scale
         )
         areas = counts.by_area(directions)
+        extra = legs[legs.group == background.NAME]
+        extra = traffic.hourly_volumes(lk.table, extra, routes).hourly
+        _, of_background = counts.compare(counted, lk.table, extra, scale)
+        ranges = volume_ranges(
+            count_hours.assign(background=of_background.simulated),
+            s,
+            low_run_hours(Path(low_run), s, counted) if low_run else None,
+        )
 
     ratio = distance[distance["mode"] != "all"].set_index("mode")
     needed = list(rules["caution_modes"])
@@ -335,14 +399,8 @@ def build(
         None if car_gap is None or pd.isna(car_gap) else car_gap / PCT,
         rules["misplaced_hours"],
     )
-    v_counts = verdict.ratios(
-        "Natężenia w punktach pomiarowych",
-        areas.set_index("area").ratio if areas is not None else pd.Series(dtype=float),
-        band,
-        list(rules["caution_areas"]),
-        "Punkty pomiarowe",
-        "każdy obszar",
-    )
+    v_shares = verdict.shares(shares, rules["share_caution_factor"], tol)
+    v_counts = verdict.volumes(ranges, rules["handoff_hours"])
     departures = traffic.departures(legs, scale)
     if background.NAME in departures and areas is not None:
         held_out = ", ".join(s["targets"]["counts"]["validation_areas"])
@@ -351,7 +409,7 @@ def build(
             result=f"{v_counts.result}; auta tła dopasowano do pomiarów, niezależny jest tylko {held_out}",
         )
     verdicts = [
-        verdict.shares(shares, rules["share_caution_factor"], tol),
+        v_shares,
         v_hours,
         v_counts,
         verdict.ratios(
@@ -370,7 +428,7 @@ def build(
             "Odległości i czasy",
             "każdy środek",
         ),
-        verdict.sumo(v_hours, ratio.dist_ratio.get("car"), v_counts, band),
+        verdict.sumo(v_shares, v_hours, ratio.dist_ratio.get("car"), v_counts, band),
     ]
     size = rules["hexagon_m"]
     return Report(
@@ -379,7 +437,12 @@ def build(
         sample=sample,
         modes=modes,
         resident=s["population"]["value"],
-        details=_details(run_dir, cfg, info, sample, s),
+        details=_details(run_dir, cfg, info, sample, s)
+        + (
+            [(f"Run dla {verdict.LOW}", str(Path(low_run).resolve()))]
+            if low_run
+            else []
+        ),
         verdicts=verdicts,
         shares=shares,
         iterations=iterations,
@@ -407,4 +470,6 @@ def build(
         count_directions=directions,
         count_hours=count_hours,
         count_areas=areas,
+        volume_ranges=ranges,
+        hours_from_matsim=own is not None,
     )

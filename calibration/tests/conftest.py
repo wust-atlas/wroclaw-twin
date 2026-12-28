@@ -274,8 +274,16 @@ REPORT_SETTINGS = {
         "misplaced_hours": {"ok": 0.05, "caution": 0.10},
         "ratio_band": [0.8, 1.25],
         "caution_modes": ["car", "pt"],
-        "caution_areas": ["Ring 3"],
         "hexagon_m": 500,
+        "anchor_hours": [9, 10, 11, 12, 13, 19, 20],
+        "handoff_hours": [10, 13],
+    },
+    "volumes": {"hours": [6, 20]},
+    "targets": {
+        "counts": {
+            "gateway_areas": ["Kordon Wrocławia"],
+            "validation_areas": ["Ring 3"],
+        }
     },
 }
 

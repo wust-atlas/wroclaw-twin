@@ -12,6 +12,12 @@ import pandas as pd
 OK, CAUTION, UNKNOWN, BAD = "OK", "Ostrożnie", "Nie sprawdzono", "Nie używać"
 ORDER = [OK, CAUTION, UNKNOWN, BAD]
 
+# One area in one hour, as an area total. The rules are those of section S in docs/experiments/2026-12-28-car-volumes.md.
+USABLE, DEPENDS = "nadaje się", "zależy od tła"
+NOT_USABLE, NOT_COUNTED = "nie nadaje się", "brak pomiaru"
+# The two ends of the range at the peaks: without background cars inside the city, and with all of them.
+LOW, HIGH = "szczyt-niski", "szczyt-wysoki"
+
 
 @dataclass
 class Verdict:
@@ -91,14 +97,83 @@ def ratios(
     )
 
 
+def hour_status(low: float, high: float, band) -> str:
+    """`low`, `high`: model / count of one area in one hour at the two ends of the range."""
+    if pd.isna(low) or pd.isna(high):
+        return NOT_COUNTED
+    if band[0] <= low <= band[1] and band[0] <= high <= band[1]:
+        return USABLE
+    if min(low, high) > band[1] or max(low, high) < band[0]:
+        return NOT_USABLE
+    return DEPENDS
+
+
+def spans(hours) -> str:
+    """6, 7, 9 -> "6-7, 9"."""
+    out: list[list[int]] = []
+    for h in sorted(int(h) for h in hours):
+        if out and h == out[-1][1] + 1:
+            out[-1][1] = h
+        else:
+            out.append([h, h])
+    return ", ".join(f"{a}-{b}" if b > a else f"{a}" for a, b in out)
+
+
+def volumes(table: pd.DataFrame | None, handoff: list[int]) -> Verdict:
+    """`table`: area, hour, status (see `hour_status`). The worst hour of the worst area decides, never a sum over the day."""
+    first, last = handoff
+    if table is None or table.empty:
+        status, result = UNKNOWN, "brak punktów pomiarowych"
+    else:
+        found = set(table.status)
+        status = (
+            BAD
+            if NOT_USABLE in found
+            else UNKNOWN
+            if NOT_COUNTED in found
+            else CAUTION
+            if DEPENDS in found
+            else OK
+        )
+        parts = []
+        for area, d in table.groupby("area", sort=False):
+            said = [
+                f"{s} {spans(d.hour[d.status == s])}"
+                for s in (NOT_USABLE, DEPENDS, NOT_COUNTED)
+                if (d.status == s).any()
+            ]
+            if said:
+                parts.append(f"{area}: {', '.join(said)}")
+        window = table[table.hour.between(first, last)]
+        holds = len(window) > 0 and (window.status == USABLE).all()
+        parts.append(
+            f"okno {first}-{last}: {USABLE if holds else NOT_USABLE} w każdym obszarze"
+        )
+        result = "; ".join(parts)
+    return Verdict(
+        "Natężenia w obszarach, godzina po godzinie",
+        status,
+        result,
+        "OK: każda godzina w każdym obszarze nadaje się jako suma obszaru; Ostrożnie: któraś zależy od założonego tła; "
+        "Nie używać: któraś się nie nadaje. Suma doby nie ma znaczenia",
+        "Popyt dla SUMO",
+    )
+
+
 def sumo(
-    car_hours: Verdict, car_distance: float | None, counts: Verdict, band
+    mode_shares: Verdict,
+    car_hours: Verdict,
+    car_distance: float | None,
+    counts: Verdict,
+    band,
 ) -> Verdict:
+    """The demand is not ready while the shares miss their tolerance, however little."""
     if car_distance is None or pd.isna(car_distance):
         distance = UNKNOWN
     else:
         distance = OK if band[0] <= car_distance <= band[1] else BAD
     parts = {
+        "udziały": OK if mode_shares.status == OK else BAD,
         "godziny": car_hours.status,
         "długość przejazdów autem": distance,
         "natężenia": counts.status,
@@ -107,6 +182,7 @@ def sumo(
         "Gotowość popytu na auta dla SUMO",
         worst(list(parts.values())),
         "; ".join(f"{k}: {v}" for k, v in parts.items()),
-        "najgorszy z trzech: godziny odjazdów autem, średnia odległość autem, punkty pomiarowe",
+        "najgorszy z czterech: udziały (muszą być w tolerancji), godziny odjazdów autem, średnia odległość autem, "
+        "natężenia godzina po godzinie. Dotyczy sum obszarów, nie pojedynczych ulic",
         "Popyt dla SUMO",
     )

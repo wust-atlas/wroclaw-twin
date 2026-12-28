@@ -564,8 +564,11 @@ def _counts_tab(rep: Report, w: Writer) -> tuple | None:
         ),
         "- Punkty przypisano do odcinków sieci automatycznie, po odległości i kierunku. **Nikt nie sprawdził tego ręcznie.** "
         "Wątpliwe dopasowania są oznaczone w tabeli i wliczone do sum.",
-        "- Rozkład na godziny jest odtworzony z tras i czasów przejazdu, więc przy pełnych godzinach auto może trafić do sąsiedniej. "
+        "- Natężenia godzinowe policzył MATSim (linkstats)."
+        if rep.hours_from_matsim
+        else "- Rozkład na godziny jest odtworzony z tras i czasów przejazdu, więc przy pełnych godzinach auto może trafić do sąsiedniej. "
         f"Sumy dobowe na odcinkach różnią się od wyników MATSim o {_n(100 * rep.link_mismatch)}%.",
+        "- **Suma doby może ukryć zły szczyt.** Ocena godzina po godzinie jest w zakładce „Popyt dla SUMO”.",
         "- Pomiar pochodzi zwykle z jednego dnia.",
     ]
     note += _missing_hours(rep)
@@ -785,6 +788,62 @@ def _background_rows(rep: Report, w: Writer) -> dict:
     }
 
 
+def _volume_rows(rep: Report, w: Writer) -> dict:
+    """What can be used of the volumes: a grid of areas and hours, and the two ends of the range as numbers."""
+    t = rep.volume_ranges
+    if t is None:
+        return {}
+    mark = {
+        verdict.USABLE: ICON[verdict.OK],
+        verdict.DEPENDS: ICON[verdict.CAUTION],
+        verdict.NOT_USABLE: ICON[verdict.BAD],
+        verdict.NOT_COUNTED: ICON[verdict.UNKNOWN],
+    }
+    hours = sorted(t.hour.unique())
+    grid = [
+        "| Obszar | " + " | ".join(str(h) for h in hours) + " |",
+        "|---" * (len(hours) + 1) + "|",
+        *(
+            f"| {area} | "
+            + " | ".join(mark[v] for v in d.sort_values("hour").status)
+            + " |"
+            for area, d in t.groupby("area")
+        ),
+        "",
+        " ".join(f"{icon} {name}." for name, icon in mark.items()),
+        "",
+        "Ocena dotyczy **sumy obszaru w danej godzinie**, a nie pojedynczych ulic. Suma doby niczego tu nie poprawia.",
+    ]
+    if background.NAME in rep.departures:
+        grid += [
+            "",
+            f"- **{verdict.LOW}**: w szczycie wewnątrz miasta nie ma żadnych aut tła, tylko mieszkańcy i przyjezdni.",
+            f"- **{verdict.HIGH}**: auta tła jadą w szczycie tak, jak w tym runie.",
+            "- Ile aut tła naprawdę jedzie w szczycie, nie wiadomo. Dlatego godzina nadaje się tylko wtedy, gdy oba scenariusze "
+            "mieszczą się w zakresie. Na kordonie i poza szczytem tło jest dopasowane do pomiarów, więc oba są równe.",
+            f"- **{verdict.LOW}** pochodzi z osobnego runu (zob. szczegóły w zakładce Werdykt)."
+            if any(verdict.LOW in label for label, _ in rep.details)
+            else "- Oba scenariusze pochodzą z tego samego runu. Bez aut tła mieszkańcy jeździliby szybciej i częściej autem, "
+            f"więc {verdict.LOW} jest zaniżony i „{verdict.DEPENDS}” może znaczyć „{verdict.NOT_USABLE}”. "
+            "Dokładniej: `report --low-run <run bez aut tła wewnątrz miasta w szczycie>`.",
+        ]
+    table = pd.DataFrame(
+        {
+            "Obszar": t.area,
+            "Godzina": t.hour,
+            f"Model / pomiar, {verdict.LOW}": t.low.map(_n),
+            f"Model / pomiar, {verdict.HIGH}": t.high.map(_n),
+            "Ocena": t.status,
+        }
+    )
+    return {
+        "volumes": [_text("Natężenia: co nadaje się dla SUMO", grid)],
+        "volumes_table": [
+            _table("Obszary i godziny", w.table("sumo/volumes.csv", table), height=12)
+        ],
+    }
+
+
 def _sumo_tab(rep: Report, w: Writer) -> tuple:
     dep = rep.departures.set_index("hour")
     car = rep.hours[rep.hours["mode"] == "car"].set_index("hour")
@@ -809,12 +868,7 @@ def _sumo_tab(rep: Report, w: Writer) -> tuple:
         "",
         f"- **Na drogach są tylko: {on_net}.** Nie ma ciężarówek ani dostawczych. Poza siecią drogową: {off_net}.",
     ]
-    if rep.count_areas is not None:
-        rows = ", ".join(
-            f"{r.area} {_n(r.ratio)}" for r in rep.count_areas.itertuples()
-        )
-        gaps.append(f"- **Natężenia, model / pomiar:** {rows}.")
-        gaps += _missing_hours(rep)
+    gaps += _missing_hours(rep)
     if extra:
         gaps.append(
             f"- **Auta tła: {_n(extra)} przejazdu na jeden przejazd mieszkańca.** To statystyczne dopasowanie do pomiarów, "
@@ -872,12 +926,18 @@ def _sumo_tab(rep: Report, w: Writer) -> tuple:
                 height=7,
             ),
         ],
+        **_volume_rows(rep, w),
         **_background_rows(rep, w),
         "start": [_hex_map(rep, w, "start", "Skąd ruszają auta")],
         "end": [_hex_map(rep, w, "end", "Dokąd jadą auta")],
     }
     subtabs = [
         {"title": "Godziny i braki", "rows": ["gaps", "hours"]},
+        *(
+            [{"title": "Natężenia", "rows": ["volumes", "volumes_table"]}]
+            if "volumes" in layout
+            else []
+        ),
         *(
             [{"title": "Auta tła", "rows": ["mix", "mix_table"]}]
             if "mix" in layout
