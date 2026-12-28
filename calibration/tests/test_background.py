@@ -4,6 +4,71 @@ import pytest
 from wroclaw_calib import background as bg
 from wroclaw_calib import volumes
 
+# a -> b -> c -> d in a row, 1 km each, and back; the count link is b -> c
+XY = {"a": 0.0, "b": 1000.0, "c": 2000.0, "d": 3000.0}
+ORDER = [("a", "b"), ("b", "c"), ("c", "d"), ("d", "c"), ("c", "b"), ("b", "a")]
+
+
+@pytest.fixture
+def net():
+    return bg.Net(
+        pd.DataFrame(
+            {
+                "link": [a + b for a, b in ORDER],
+                "from_node": [a for a, _ in ORDER],
+                "to_node": [b for _, b in ORDER],
+                "x0": [XY[a] for a, _ in ORDER],
+                "y0": 0.0,
+                "x1": [XY[b] for _, b in ORDER],
+                "y1": 0.0,
+                "length": 1000.0,
+                "freespeed": 10.0,
+                "capacity": 900.0,
+            }
+        )
+    )
+
+
+def node(net, name):
+    return int(np.flatnonzero(net.x == XY[name])[0])
+
+
+def places(net, gate=False):
+    cells = pd.DataFrame(
+        {
+            "x": [XY["a"], XY["d"]],
+            "y": 0.0,
+            "weight": [1, 1],
+            "node": [node(net, "a"), node(net, "d")],
+        }
+    )
+    gi = pd.DataFrame(columns=["link_row", "node", "weight"])
+    if gate:
+        gi = pd.DataFrame({"link_row": [0], "node": [node(net, "b")], "weight": [10.0]})
+    go = pd.DataFrame(columns=["link_row", "node", "end_row", "weight"])
+    return bg.Places(cells, gi, go, [np.array([[0.0, 0.0]]), np.array([[3000.0, 0.0]])])
+
+
+def test_link_use_splits_trips_over_the_hours_in_which_they_pass(net):
+    p = places(net)
+    pairs = bg.seed_pattern(p, 1000)
+    times = np.full((6, 24), 900.0)  # 15 minutes per link
+    use = bg.link_use(p, pairs, net, times, {1: 0}, range(7, 9)).toarray()
+    j = pairs.index[pairs.o == 0][0]
+    # a -> d leaves the count link after 30 minutes: half of the trips in the next hour
+    assert use[:, 2 * j] == pytest.approx([0.5, 0.5])
+    # departures after 8:00: the part after 9:00 is outside the fit
+    assert use[:, 2 * j + 1] == pytest.approx([0, 0.5])
+    # d -> a drives the other direction
+    assert use[:, 2 * (1 - j)] == pytest.approx([0, 0])
+
+
+def test_a_trip_from_a_gate_passes_its_count_link_at_once(net):
+    p = places(net, gate=True)
+    pairs = bg.seed_pattern(p, 1000)
+    use = bg.link_use(p, pairs, net, np.full((6, 24), 100.0), {0: 0}, range(7, 8))
+    assert (use.toarray()[0, pairs.index[pairs.type == "in"]] == 1).all()
+
 
 def test_share_change_between_hours():
     t = pd.DataFrame({"in": [50, 80], "out": [50, 20]}, index=[7, 8])
@@ -33,6 +98,56 @@ def test_geh_share_per_area():
         }
     )
     assert volumes.geh_share(h, [7]).to_dict() == {"A": 0.5}
+
+
+def test_linkstats_of_the_last_iteration_give_volumes_and_times(net, tmp_path):
+    for it, volume in ((9, 1), (10, 7)):
+        t = pd.DataFrame({"LINK": ["bc", "ab"]})
+        for h in range(24):
+            t[f"HRS{h}-{h + 1}avg"] = volume
+            t[f"TRAVELTIME{h}-{h + 1}avg"] = [500.0, 1.0]
+        d = tmp_path / f"ITERS/it.{it}"
+        d.mkdir(parents=True)
+        t.to_csv(d / f"r.{it}.linkstats.txt.gz", sep="\t", index=False)
+    v = bg.counted_by_matsim(tmp_path, net.links)
+    assert v[:, 7].tolist() == [7, 7, 0, 0, 0, 0]
+    # never quicker than free flow (100 s)
+    assert bg.travel_times(tmp_path, net.links)[:3, 7].tolist() == [100, 500, 100]
+    assert bg.counted_by_matsim(tmp_path / "ITERS", net.links) is None
+
+
+def test_drivers_weigh_distance_against_time():
+    # a -> b directly (slow, 1 km) or through c (quick, 3 km)
+    rows = [("ab", "a", "b", 1000), ("ac", "a", "c", 1500), ("cb", "c", "b", 1500), ("ba", "b", "a", 1000)]  # fmt: skip
+    xy = {"a": (0, 0), "b": (1000, 0), "c": (500, 1400)}
+    net = bg.Net(
+        pd.DataFrame(
+            [(k, f, t, *xy[f], *xy[t], m, 10.0) for k, f, t, m in rows],
+            columns=["link", "from_node", "to_node", "x0", "y0", "x1", "y1", "length", "freespeed"],
+        )
+    )  # fmt: skip
+    a, b = (int(np.flatnonzero((net.x == xy[k][0]) & (net.y == 0))[0]) for k in "ab")
+    cells = pd.DataFrame({"x": [0.0, 1000.0], "y": 0.0, "weight": 1, "node": [a, b]})
+    empty = pd.DataFrame(columns=["link_row", "node", "end_row", "weight"])
+    p = bg.Places(cells, empty, empty, [])
+    pairs = bg.seed_pattern(p, 1000)
+    j = pairs.index[pairs.o == 0][0]
+    times = np.repeat([[300.0], [100.0], [100.0], [300.0]], 24, axis=1)
+    quick = bg.link_use(p, pairs, net, times, {0: 0, 2: 1}, range(7, 8)).toarray()
+    assert quick[:, j] == pytest.approx([0, 1 - 200 / 3600])
+    short = bg.link_use(p, pairs, net, times, {0: 0, 2: 1}, range(7, 8), 0.1).toarray()
+    # the passing time still counts seconds, not cost
+    assert short[:, j] == pytest.approx([1 - 300 / 3600, 0])
+
+
+def test_cost_of_a_metre_from_the_config(tmp_path):
+    cfg = tmp_path / "c.xml"
+    cfg.write_text("""<config><module name="scoring"><parameterset type="scoringParameters">
+    <param name="subpopulation" value="null"/><param name="performing" value="6.0"/>
+    <param name="marginalUtilityOfMoney" value="1.0"/><parameterset type="modeParams"><param name="mode" value="car"/>
+    <param name="marginalUtilityOfTraveling_util_hr" value="0.0"/><param name="monetaryDistanceRate" value="-1.5E-4"/>
+    <param name="marginalUtilityOfDistance_util_m" value="0.0"/></parameterset></parameterset></module></config>""")
+    assert bg.seconds_per_metre(cfg) == pytest.approx(0.09)
 
 
 def test_mix_by_hour_counts_the_trips_of_each_type():
