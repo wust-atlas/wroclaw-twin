@@ -1,26 +1,5 @@
 # Jak pracujemy
 
-## Rytm
-
-- Blok pracy = 2 tygodnie, odpowiada milestone na GitHubie.
-- Jedno spotkanie na blok, 30 minut, status pisemny **przed** spotkaniem.
-- Na spotkaniu każdy właściciel mówi jedno z trzech:
-  *zrobione* / *w toku, brakuje mi X* / *nie tknąłem, oddaję zadanie*.
-  Trzecia opcja jest w pełni w porządku. Milczenie przez dwa tygodnie nie jest.
-
-## Deklaracja dostępności
-
-Na początku każdego bloku każdy deklaruje: `0 h` / `~2 h/tydz` / `~5 h+/tydz`.
-Zadań nie przypisujemy osobom, które zadeklarowały 0. Deklaracja 0 nie wymaga tłumaczenia się.
-
-## Tablica
-
-Kolumny: `Backlog` → `Do zrobienia` → `W toku` → `Zablokowane` → `Review` → `Zrobione`.
-
-- Limit WIP: **maks. 5 kart** w `W toku` naraz.
-- `Zablokowane` zawsze z komentarzem: na co dokładnie czekasz i od kogo.
-- Karta bez właściciela nie opuszcza `Backlog`.
-
 ## Branches and PRs
 
 ```

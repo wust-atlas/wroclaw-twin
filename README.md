@@ -42,7 +42,7 @@ Struktura na dysku:
 ## Struktura repo
 
 ```
-.github/ISSUE_TEMPLATE/   szablony zadań
+.github/                  szablon PR
 config/                   konfiguracja uruchomienia MATSim
 src/main/java/            punkt wejścia scenariusza MATSim
 calibration/              pakiet wroclaw-calib (cele KBR, ocena runów, kalibracja), testy
