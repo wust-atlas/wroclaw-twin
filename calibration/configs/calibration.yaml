@@ -99,6 +99,15 @@ background:
   sampling_seed: 20261228
   processes: 4                                  # fits at once; the result does not depend on it
 
+# `wroclaw-calib sumo-export`: car trips inside Ring 2 in report.handoff_hours, format in docs/sumo-demand-contract.md.
+sumo_export:
+  boundary: data/derived/ring2_provisional.geojson   # gitignored. Any GeoJSON polygon in lon/lat; `wroclaw-calib ring2` makes
+                                                # the provisional one. To replace it, change this path or pass --boundary
+  provisional: {area: Ring 2, margin_m: 200}    # convex hull of the count points of the area, moved outwards by the margin
+  spread_s: 600                                 # the copies of a sampled car are spread evenly over this time around it
+  seed: 20261229
+  trip_types: {person: resident, external: visitor, background: background}
+
 calibration:
   method: step_rule                             # step_rule (chains.py) or matsim_tools (calibrate.py)
   workdir: runs/asc-calibration                 # gitignored; one session per workdir, resumed when it exists

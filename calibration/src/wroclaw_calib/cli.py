@@ -98,6 +98,26 @@ def main(argv=None):
     )
     bg.add_argument("run_dir")
     bg.add_argument("--out", required=True, help="new folder for the plans and the fit")
+    rg = sub.add_parser(
+        "ring2",
+        help="PROVISIONAL boundary of Ring 2, drawn around its count points; for sumo-export",
+    )
+    rg.add_argument("--out", help="GeoJSON file (default: sumo_export.boundary)")
+    sx = sub.add_parser(
+        "sumo-export",
+        help="car trips of one run inside Ring 2 in the handoff hours, for the SUMO side (docs/sumo-demand-contract.md)",
+    )
+    sx.add_argument("run_dir")
+    sx.add_argument("--out", required=True, help="new folder for the export")
+    sx.add_argument(
+        "--boundary",
+        help="GeoJSON polygon in lon/lat (default: sumo_export.boundary)",
+    )
+    sx.add_argument(
+        "--sample",
+        type=float,
+        help="sample of the population, e.g. 0.1 (default: from the plans file name, plans_10pct)",
+    )
     a = ap.parse_args(argv)
     s = settings.load(a.config)
     if a.cmd == "targets":
@@ -202,6 +222,24 @@ def main(argv=None):
             s,
             a.run_dir,
             a.out,
+            progress=lambda m: print(m, file=sys.stderr),
+        )
+        print(json.dumps(info, indent=2))
+    elif a.cmd == "ring2":
+        from .sumo_export import build_ring
+
+        print(json.dumps(build_ring(s, a.out), indent=2))
+    elif a.cmd == "sumo-export":
+        import sys
+
+        from .sumo_export import build as build_export
+
+        info = build_export(
+            s,
+            a.run_dir,
+            a.out,
+            a.boundary,
+            a.sample,
             progress=lambda m: print(m, file=sys.stderr),
         )
         print(json.dumps(info, indent=2))
