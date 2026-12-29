@@ -21,6 +21,7 @@ numbers out. They are in the local run reports.
   their counts, and trip durations are too short.
 - **The population base does not explain the peaks.** The plans give the residents added by the 2024 estimate households and cars that the survey's own household
   table does not have. Cutting the residents to that table lowers the peaks everywhere, but not enough ([below](#lead-the-population-behind-the-survey)).
+- **The peak question now waits for ITS data** with detector occupancy (next step 2). Until it arrives there are no more runs, fits or recalibrations to settle the peaks.
 - The inputs (plans, network) are temporary. Every calibrated constant is tied to them and will have to be redone.
 
 ## Decisions
@@ -40,6 +41,7 @@ record in this repository.
 | Demand that the plans lack is a separate subpopulation `background`, fitted to the counts and off by default. It is a statistical fit, not survey-based demand | stated 2026-12-28; [car volumes](experiments/2026-12-28-car-volumes.md) |
 | Neither background is accepted. The new fit is the one to develop: experimental, off by default | stated 2026-12-28; [S](experiments/2026-12-28-car-volumes.md) |
 | The background at the peaks stays open, as two scenarios: **peak-low** (none inside the city) and **peak-high** (lower edge of the assumed profile). The constants are recalibrated for neither | stated 2026-12-28; same |
+| The peak question is on hold until ITS data with detector occupancy arrives: the counts alone cannot settle it, and the population base did not | stated 2026-12-29; [population base](experiments/2026-12-29-population-base.md) |
 | The SUMO handoff is built on 10–13, as area totals, not for single streets | stated 2026-12-28; `report.handoff_hours` in `calibration.yaml` |
 | Residents choose plans with `ChangeExpBeta` and annealed innovation | [sweep, 2026-12-14](experiments/2026-12-14-anneal-sweep.md) |
 | Calibrate with our own step rule, not the per-mode update of matsim-tools | [first calibration](experiments/2026-12-14-asc-calibration.md), [reliability](experiments/2026-12-22-asc-rule-reliability.md) |
