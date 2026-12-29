@@ -1,6 +1,6 @@
 # Does the population base explain the peak conflict? (2026-12-29)
 
-Status: **criteria written, no run started.** This is a scenario and not a new default.
+Status: **criteria written before the runs; fresh-seed runs not read yet.** This is a scenario and not a new default.
 
 Figures derived from the KBR microdata, the counts and the runs are not in this file. They are in `runs/population-base-2026-12-29/` on the
 machine that made the runs. Continues section S of the [car volumes experiment](2026-12-28-car-volumes.md).
@@ -65,6 +65,12 @@ Against it:
 
 **Verdict, per part of the day:** *explains* if H1 to H5 hold and none of A1 to A5 does; *explains in part* if H1 holds and the blind error falls in all three
 inner areas, but something else fails; otherwise *does not explain*. H6 decides about use for SUMO and not about the hypothesis.
+
+### Added after the preparation runs, before any fresh-seed result was read
+
+On seed 3001 the blind background slowed BASE so much that the car share fell far below the target. Jammed streets let fewer cars pass, so a model with too many
+cars can come close to the counts for the wrong reason, and the error of BASE is flattered. Reported next to H2, without a criterion of its own: simulated against
+measured speed on the sections of the KBR drives (annex 3.11) at 7-8 and 15-16, and the static ratios, which do not have this effect.
 
 ## What this cannot show
 
