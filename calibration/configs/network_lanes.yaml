@@ -1,0 +1,65 @@
+# Lanes per direction that OSM lacks. Applied by `wroclaw-calib network-fix` to the MATSim network and to the OSM file for SUMO.
+# Key: OSM way id and direction along the way (forward or backward). `lanes` = lanes in that direction, bus lanes included.
+# Only evidence from the map: tags of the same street before, after and beside the way. Counts are not evidence.
+# Checked against the OSM extract of 2026-10-23. `imagery: no` = nobody has compared the entry with an orthophoto yet.
+# An entry whose way has got a `lanes` tag in the meantime stops the command: remove the entry then.
+- way: 25012911
+  direction: forward
+  lanes: 2
+  street: aleja Marcina Kromera
+  evidence: one carriageway of a dual carriageway, no lanes tag; 2 lanes before it, 3 (left|through|through;right) and 2 after it
+  imagery: no
+- way: 1374961297
+  direction: forward
+  lanes: 2
+  street: aleja Marcina Kromera
+  evidence: continues 25012911, no lanes tag, same evidence
+  imagery: no
+- way: 184655371
+  direction: forward
+  lanes: 2
+  street: aleja Marcina Kromera
+  evidence: same carriageway, no lanes tag; the way before it has 2 lanes (through|through;right), opposite carriageway 2
+  imagery: no
+- way: 1284838796
+  direction: forward
+  lanes: 2
+  street: Bolesława Krzywoustego
+  evidence: one carriageway of a dual carriageway, no lanes tag; at least 2 lanes before it, opposite carriageway 2
+  imagery: no
+- way: 1284838795
+  direction: forward
+  lanes: 2
+  street: Bolesława Krzywoustego
+  evidence: continues 1284838796, same evidence
+  imagery: no
+- way: 995564167
+  direction: forward
+  lanes: 2
+  street: Bolesława Krzywoustego
+  evidence: continues 1284838795, same evidence
+  imagery: no
+- way: 1284838792
+  direction: forward
+  lanes: 2
+  street: Bolesława Krzywoustego
+  evidence: same carriageway after the junction, no lanes tag; opposite carriageway 2, 3 to 4 lanes further on
+  imagery: no
+- way: 28354644
+  direction: forward
+  lanes: 2
+  street: Bolesława Krzywoustego
+  evidence: continues 1284838792; 3 lanes (left|through|through;right) after it, opposite carriageway 2
+  imagery: no
+- way: 1482690548
+  direction: forward
+  lanes: 2
+  street: Bolesława Krzywoustego
+  evidence: continues 28354644, same evidence
+  imagery: no
+- way: 282458530
+  direction: forward
+  lanes: 2
+  street: Popowicka
+  evidence: one carriageway, no lanes tag; 2 lanes before and after it, opposite carriageway 2
+  imagery: no
