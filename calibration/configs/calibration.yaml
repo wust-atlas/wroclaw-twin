@@ -23,6 +23,8 @@ targets:
     validation_areas: [Ring 3]
     gateway_areas: [Kordon Wrocławia]
     weekdays: [1, 2, 3]                         # Tue..Thu (Mon = 0)
+    # Reviewed matches of count directions to links (point_id, src, dst, link, evidence); optional. Outside git: it shows where the points are.
+    matches: data/derived/kbr24/count_matches.csv
 
 population:
   # How residents are told apart from visitors in output_persons.csv:
@@ -75,7 +77,7 @@ network_speeds:
 # `wroclaw-calib network-fix`: lanes and capacities, see docs/experiments/2026-12-29-network-capacity.md.
 # `free` and `interrupted` count only with --capacity-rule: experimental, failed a criterion.
 network_fix:
-  lanes: calibration/configs/network_lanes.yaml # lanes that OSM lacks, with evidence; also for the SUMO build
+  lanes: calibration/configs/network_lanes.yaml # lanes that OSM lacks or has wrong, with evidence; also for the SUMO build
   free: 1800                                    # veh/h per lane of a main road where nothing interrupts the traffic at the end of the link
   interrupted: 900                              # at signals, yield signs, roundabouts and crossings, and on all lower classes
 

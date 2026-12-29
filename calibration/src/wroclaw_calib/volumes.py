@@ -68,7 +68,7 @@ def compare(run_dirs: list, s) -> dict[str, pd.DataFrame]:
         total = background.counted_by_matsim(run, links)
         if total is None:
             total = sum(by_group.values())
-        directions, tables[str(run)] = counts.compare(targets, links, total, scale)
+        directions, tables[str(run)] = counts.compare(targets, links, total, scale, counts.reviewed(s))  # fmt: skip
         geh.append(geh_share(tables[str(run)], which))
         d = directions.dropna(subset=["link"])
         at = pd.Series(np.arange(len(links)), index=links.link)[d.link].to_numpy()
