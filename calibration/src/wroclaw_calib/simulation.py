@@ -85,7 +85,7 @@ def network_path(s) -> Path | None:
     path = s.path(value).resolve()
     if not path.is_file():
         raise FileNotFoundError(
-            f"{path} does not exist. Make it with: wroclaw-calib network"
+            f"{path} does not exist. Make it with: wroclaw-calib network-fix, then network"
         )
     return path
 

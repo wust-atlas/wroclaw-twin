@@ -49,3 +49,4 @@ The last hash holds for the patch file of 2026-12-29. After any change write the
 3. **Signals and right of way.** The recipe guesses them. The patch does not touch them.
 4. **Lanes that the image does not settle**, listed at the end of the patch file: ul. Pułaskiego under the railway (may cars use the tram lane?), three streets with `lanes:bus=1` and no visible mark (SUMO closes their right lane,
    MATSim does not), and streets that were being rebuilt.
+5. **Limits outside the city.** Tertiary roads without `maxspeed` get 50 km/h. Most of them lie more than 12 km from the centre, where some may legally have 90.

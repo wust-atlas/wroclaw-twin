@@ -31,8 +31,8 @@ uv run wroclaw-calib validate <katalog_runu>...   # odległości i czasy podró�
 uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd względem celów
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
 uv run wroclaw-calib report <katalog_runu> [--low-run <katalog_runu>]  # raport SimWrapper o jednym runie
-uv run wroclaw-calib network                # sieć ze zmierzonymi prędkościami; wymagana przed calibrate i evaluate
-uv run wroclaw-calib network-fix --osm <drogi.osm> --out <sieć.xml.gz> [--osm-out <drogi_poprawione.osm>] [--capacity-rule]  # pasy i limity; przepustowości eksperymentalnie
+uv run wroclaw-calib network-fix --osm <drogi.osm> --out runs/network-fixed/legal/network.xml.gz [--osm-out <drogi_poprawione.osm>] [--capacity-rule]  # pasy i limity; przepustowości eksperymentalnie
+uv run wroclaw-calib network                # potem zmierzone prędkości; oba kroki wymagane przed calibrate i evaluate
 uv run wroclaw-calib volumes <katalog_runu>... [--out <katalog>]      # model / pomiar dla obszarów i godzin
 uv run wroclaw-calib background <katalog_runu> --out <katalog>        # auta tła dopasowane do pomiarów (eksperymentalne)
 uv run wroclaw-calib ring2                  # tymczasowa granica Ringu 2, potrzebna przed sumo-export
@@ -45,9 +45,10 @@ i `report` są względem bieżącego katalogu, a w YAML i w `evaluate --workdir`
 
 ## Sieć i opłata w centrum
 
-`calibrate` i `evaluate` używają domyślnie sieci ze **zmierzonymi prędkościami** (`calibration.network` w YAML), a nie tej
-z configu XML. Trzeba ją raz zrobić poleceniem `network`, a po wymianie sieci lub celów powtórzyć. Bez pliku polecenia
-kończą się błędem, który o tym mówi. Puste `calibration.network` przywraca sieć z configu. Stałe skalibrowane na jednej
+`calibrate` i `evaluate` używają domyślnie sieci z **poprawionymi pasami i limitami** oraz **zmierzonymi prędkościami**
+(`calibration.network` w YAML), a nie tej z configu XML. Trzeba ją raz zrobić poleceniami `network-fix` i `network`, w tej
+kolejności, a po wymianie sieci lub celów powtórzyć. Bez pliku polecenia kończą się błędem, który o tym mówi.
+Stałe i tło sprzed 2026-12-29 powstały na sieci bez poprawek (`runs/network-measured-speeds`) i trzeba je wyznaczyć od nowa. Puste `calibration.network` przywraca sieć z configu. Stałe skalibrowane na jednej
 sieci nie są ważne na drugiej, więc nie mieszaj ich.
 
 **Opłata za wjazd do centrum jest wyłączona.** Kto jej potrzebuje, podaje w `evaluate --args` komplet

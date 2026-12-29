@@ -67,6 +67,7 @@ report:
 # `wroclaw-calib network`: free speeds from measured drives. The factors come from the data and are written next to
 # the network, not here. The band edges were set before the factors were used in a run and are not fitted.
 network_speeds:
+  source: runs/network-fixed/legal/network.xml.gz # made by network-fix
   drives: data/raw/kbr24/kbrwr_2024_baza_danych_o_przejazdach_3.11.xlsx
   centre_area: Ring 1                           # the centre is the mean position of its count points
   band_edges_m: [2500, 5000]
@@ -122,9 +123,10 @@ calibration:
   workdir: runs/asc-calibration                 # gitignored; one session per workdir, resumed when it exists
   jar: target/wroclaw-matsim.jar
   config: config/config_1pct_calib.xml          # its constants are overridden by --yaml
-  # Network with measured street speeds, made by `wroclaw-calib network` (gitignored). It replaces the one in the config;
+  # Network with corrected lanes and limits (`wroclaw-calib network-fix`), then measured street speeds (`wroclaw-calib network`).
+  # Gitignored. Constants and background calibrated before 2026-12-29 belong to runs/network-measured-speeds. It replaces the one in the config;
   # empty = the network of the config, where streets are driven at the speed limit.
-  network: runs/network-measured-speeds/network.xml.gz
+  network: runs/network-fixed/network.xml.gz
   # The parking charge in the centre stays off. To use it, pass its settings with `evaluate --args` and the constants
   # calibrated together with it: constants calibrated without the charge do not hold with it, nor the other way round.
   base_params: calibration/configs/base_params.yaml
