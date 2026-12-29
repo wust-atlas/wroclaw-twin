@@ -48,6 +48,9 @@ Test on 2026-12-29: a throwaway build from the frozen extract of 2026-10-23, SUM
 - The way id is not enough alone: about a fifth of the test edges cover several OSM ways. Links are straight lines between their ends; `length_m` is the real length.
 - **Keep fixed and write down:** the OSM extract (hash), the road filter, the `netconvert` version, all options (`--geometry.remove`, `--junctions.join`, `--ramps.guess`, type maps) and patches.
 
+- **Lanes that OSM lacks** are in [`network_lanes.yaml`](../calibration/configs/network_lanes.yaml), by OSM way and direction. `wroclaw-calib network-fix --osm-out` writes them as tags into the
+  OSM file for `netconvert`. Use `--osm.lane-access`: without it cars drive on bus lanes. A changed lane count can move the `#n` of an edge.
+
 ## Limits
 
 - **Area totals only.** Single streets do not agree with their counts.
