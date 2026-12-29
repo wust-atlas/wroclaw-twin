@@ -57,3 +57,26 @@ Three networks: **A** as before, **B** patch and bus lanes, **C** B and the capa
 The network is chosen on evidence from the map. **Agreement with counts does not decide**: a wrong bottleneck can hide too much demand, so the
 ratio at the peaks may get worse with a better network. If C2 or C3 fails, the capacity rule is not proposed as the default. Speeds against the drives, GEH and all area-hours are
 reported without a criterion. Ring 3 is reported and was not used to choose links. Nothing is tuned after the first run.
+
+## Results (18 runs, seeds 7001-7003)
+
+Verdicts only: simulated volumes and their ratios to counts stay in the local report.
+
+| Criterion | Verdict for C against A |
+|---|---|
+| C1 bottlenecks go | **Met** by a wide margin, with and without background |
+| C2 no new ones | **Not met.** Lowered links are among the 20 with the most delay: with background ul. Lotnicza (186973313, 186973312, 188148321, primary, 60 km/h, signals), without it two more |
+| C3 no gridlock | **Met**: every car trip arrived |
+| C4 midday | **Met** |
+| C5 shares | **Met** with background. **Not met** without it: car is just above its tolerance |
+| Ring 1 peak | **Affected**, the ratio goes **up**: with background in all four hours, without it at 6:00, 7:00 and 15:00 |
+
+- **The capacity rule is not proposed as the default**, as set in advance. It is behind `--capacity-rule`, off unless given. The defect it aims at is real: capacity follows
+  the speed limit. It also moves the queue to the next weak place, for example ul. Strachocińska and al. Kaczorowskiego, where priority is a guess or a single tag.
+- **Lanes alone (B)** remove the queues on al. Kromera and most of them on ul. Krzywoustego, lower the total delay a little and leave the number of saturated link-hours, the
+  shares and the Ring 1 peak practically as they were. One bus lane creates a new
+  bottleneck: way 30999141 (51.1086, 17.0502) gets one lane for cars as tagged and is then among the three links with the most delay, so its tags need a check. B is what `network-fix` does by default.
+- **The old network held cars back.** Without the wrong bottlenecks more cars reach the centre at the peaks, so the peak excess on Ring 1 is not caused by them; they hid a part of it.
+- Speeds against the drives hardly change in the median. Between 2.5 and 5 km from the centre the afternoon becomes too fast with the rule. GEH gets slightly worse with it.
+- **Limits:** the patch rests on neighbouring OSM ways and nobody has checked it on the ground or on an orthophoto. The background was fitted on A. Constants were not recalibrated.
+- **Still open:** the control of junctions with the most delay in C, and the default of 80 km/h on tertiary streets without `maxspeed` (about 190 km).

@@ -1,6 +1,7 @@
 """Capacities and lane counts of the base network: `wroclaw-calib network-fix`.
 
 The network has 900 veh/h per lane up to 50 km/h and 1800 above, so capacity follows the speed limit and not the junctions. Here
+(3 only with `--capacity-rule`: experimental, see docs/experiments/2026-12-29-network-capacity.md)
 
 1. lanes that OSM lacks come from a patch file (configs/network_lanes.yaml), by OSM way and direction;
 2. lanes for buses only are not car lanes;
@@ -357,7 +358,7 @@ def write_network(src: Path, out: Path, fixed: pd.DataFrame) -> int:
     return changed
 
 
-def build(s, osm_path: Path, src: Path, out: Path, osm_out: Path | None = None, capacities=True) -> dict:  # fmt: skip
+def build(s, osm_path: Path, src: Path, out: Path, osm_out: Path | None = None, capacities=False) -> dict:  # fmt: skip
     c = s["network_fix"]
     out = Path(out)
     if out.resolve() == Path(src).resolve():

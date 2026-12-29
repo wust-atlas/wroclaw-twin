@@ -32,7 +32,7 @@ uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd wz
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
 uv run wroclaw-calib report <katalog_runu> [--low-run <katalog_runu>]  # raport SimWrapper o jednym runie
 uv run wroclaw-calib network                # sieć ze zmierzonymi prędkościami; wymagana przed calibrate i evaluate
-uv run wroclaw-calib network-fix --osm <drogi.osm> --out <sieć.xml.gz> [--osm-out <drogi_poprawione.osm>]  # pasy i przepustowości
+uv run wroclaw-calib network-fix --osm <drogi.osm> --out <sieć.xml.gz> [--osm-out <drogi_poprawione.osm>] [--capacity-rule]  # pasy; przepustowości eksperymentalnie
 uv run wroclaw-calib volumes <katalog_runu>... [--out <katalog>]      # model / pomiar dla obszarów i godzin
 uv run wroclaw-calib background <katalog_runu> --out <katalog>        # auta tła dopasowane do pomiarów (eksperymentalne)
 uv run wroclaw-calib ring2                  # tymczasowa granica Ringu 2, potrzebna przed sumo-export
@@ -60,7 +60,8 @@ Wartość opłaty i te stałe pochodzą z danych KBR, więc są tylko lokalnie.
 
 1. pasy, których brakuje w OSM, bierze z [`configs/network_lanes.yaml`](configs/network_lanes.yaml), po identyfikatorze drogi OSM i kierunku;
 2. pasów tylko dla autobusów nie liczy jako pasów dla aut;
-3. przepustowość pasa zależy od tego, co jest na końcu odcinka, a nie od limitu prędkości (`network_fix` w `configs/calibration.yaml`).
+3. tylko z opcją `--capacity-rule`: przepustowość pasa zależy od tego, co jest na końcu odcinka, a nie od limitu prędkości (`network_fix` w
+   `configs/calibration.yaml`). Reguła jest eksperymentalna: usuwa większość wąskich gardeł, ale nie spełniła jednego z kryteriów i tworzy kilka nowych.
 
 Obok sieci zapisuje `network_fix.csv` ze wszystkimi zmianami. Pomiary ruchu nie są tu używane.
 

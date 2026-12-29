@@ -100,7 +100,9 @@ def main(argv=None):
         "--osm-out", help="copy of --osm with the patched lanes, input for netconvert"
     )
     nf.add_argument(
-        "--lanes-only", action="store_true", help="leave the capacity per lane as it is"
+        "--capacity-rule",
+        action="store_true",
+        help="also set the capacity per lane by junction (experimental, failed a criterion)",
     )
     vo = sub.add_parser(
         "volumes", help="cars per area and hour against the counts, mean over runs"
@@ -227,7 +229,7 @@ def main(argv=None):
             s.path(a.source),
             s.path(a.out),
             s.path(a.osm_out) if a.osm_out else None,
-            capacities=not a.lanes_only,
+            capacities=a.capacity_rule,
         )
         print(json.dumps(info, indent=2))
     elif a.cmd == "volumes":
