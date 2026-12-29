@@ -22,8 +22,6 @@ numbers out. They are in the local run reports.
 - **The population base does not explain the peaks.** The plans give the residents added by the 2024 estimate households and cars that the survey's own household
   table does not have. Cutting the residents to that table lowers the peaks everywhere, but not enough ([below](#lead-the-population-behind-the-survey)).
 - **The peak question now waits for ITS data** with detector occupancy (next step 2). Until it arrives there are no more runs, fits or recalibrations to settle the peaks.
-- **The network has wrong capacities and a few wrong lane counts.** The lanes are fixed by a patch that also fits the SUMO build; a rule for the capacities failed one of its
-  criteria and stays experimental ([experiment](experiments/2026-12-29-network-capacity.md)). Neither explains the peaks: the wrong bottlenecks hid a part of the excess.
 - The inputs (plans, network) are temporary. Every calibrated constant is tied to them and will have to be redone.
 
 ## Decisions
@@ -58,7 +56,6 @@ record in this repository.
 | Scenario class, one-thread engine for small samples; off by default: taste variation, parking charge in the centre, background cars, extra time for teleported modes | `src/main/java/` |
 | Demo config; calibration config | `config/config_1pct_run.xml`; `config/config_1pct_calib.xml` |
 | `wroclaw-calib`: `targets`, `calibrate`, `evaluate`, `validate`, `report` and others; `network` (measured speeds), `volumes` (model against counts), `background` (background cars, experimental), `sumo-export` (car trips inside Ring 2, 10–13) | [`calibration/README.md`](../calibration/README.md) |
-| `wroclaw-calib network-fix`: lanes that OSM lacks and bus lanes, for the network and as tags for `netconvert`; `--capacity-rule` is experimental | [`calibration/README.md`](../calibration/README.md) |
 | Format of the demand for SUMO, draft 0.1, with a synthetic example that runs in SUMO | [`sumo-demand-contract.md`](sumo-demand-contract.md) |
 | Experiment protocols and results | [`experiments/`](experiments/) |
 | Plans and network (1% and 10%), KBR files, targets, run outputs, calibrated constants | **not in git**: `data/`, `runs/` |
@@ -99,8 +96,6 @@ All from [the experiment](experiments/2026-12-28-car-volumes.md), with the tempo
 | Cause of that excess | **Unknown.** Timing alone does not explain it, nor does an even cut of the residents to the household base ([2026-12-29](experiments/2026-12-29-population-base.md)). Left: the number of trips together with their timing, destinations or place of residence |
 | Share of through traffic | **Unknown**: the counts cannot tell. 10% is assumed; Ring 1 and Ring 2 hardly react to it |
 | Wrong matches of count points are not the main cause | Supported: ratios hardly change without the suspicious ones; nobody has checked them by hand |
-| Capacity per lane follows the speed limit, not the junctions, so short links between junctions became bottlenecks | Verified on the network file. A rule by junction removes most of them but makes a few new ones ([2026-12-29](experiments/2026-12-29-network-capacity.md)) |
-| Wrong bottlenecks do not cause the excess on Ring 1 at the peaks | Verified on three fresh seeds: without them it grows. Constants not recalibrated |
 | Volumes on single streets | **Do not use**: many points are far from their count |
 
 Verdicts of `wroclaw-calib report` for a run with the new background: shares, volumes, durations and car demand for SUMO **Do not use**; departure times and
@@ -152,8 +147,6 @@ older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade firs
 ## Open questions and risks
 
 - **Plans and network are not final.** No date is known for final versions.
-- **Lane patch** (`network_lanes.yaml`): evidence from OSM only, not checked on an orthophoto. The calibration still uses the network without it.
-- **Tertiary streets without a speed tag** are driven at 80 km/h, about 190 km of them. Not fixed.
 - **Background cars** have no known purpose, cannot change mode and absorb every other error of the model. They are tied to the plans, the network and the
   constants, and must be fitted again after any change of these.
 - **The population base** is unresolved, although it is not the cause of the peaks alone, see the [lead](#lead-the-population-behind-the-survey). It affects the size of the background.
@@ -182,7 +175,7 @@ Proposed order, not yet agreed by the team.
    replace the provisional polygon. It needs no answer about the peaks, but nothing from it holds for single streets.
 4. **Get final plans and the final network.** Ask for: destinations at realistic
    distances, residents' trips out of the city, midday and business trips, and a decision on through traffic. The last three make the background smaller.
-5. **Repeat with the final inputs**: `network-fix` (after a check of the patch and of the junctions with the most delay), `network`, realistic pt and ride times (`extraTravelTime`, see [T](experiments/2026-12-28-car-volumes.md)), calibration
+5. **Repeat with the final inputs**: `network`, realistic pt and ride times (`extraTravelTime`, see [T](experiments/2026-12-28-car-volumes.md)), calibration
    (choose sigma first), `background`, then judge at 10% on several fresh seeds. Check the suspicious count points by hand before that, Ring 1 and the cordon first.
 
 ## Keeping this file current
