@@ -34,6 +34,8 @@ uv run wroclaw-calib report <katalog_runu> [--low-run <katalog_runu>]  # raport 
 uv run wroclaw-calib network                # sieć ze zmierzonymi prędkościami; wymagana przed calibrate i evaluate
 uv run wroclaw-calib volumes <katalog_runu>... [--out <katalog>]      # model / pomiar dla obszarów i godzin
 uv run wroclaw-calib background <katalog_runu> --out <katalog>        # auta tła dopasowane do pomiarów (eksperymentalne)
+uv run wroclaw-calib ring2                  # tymczasowa granica Ringu 2, potrzebna przed sumo-export
+uv run wroclaw-calib sumo-export <katalog_runu> --out <nowy_katalog>  # przejazdy aut w Ringu 2, 10-13, dla SUMO
 ```
 
 Ustawienia są w `configs/calibration.yaml`, parametry scoringu podawane do jara w `configs/base_params.yaml`.
@@ -161,6 +163,16 @@ planów, zależy od założenia: samochody dostawcze słabo mówią o tym, ile b
 samych mieszkańców i przyjezdnych do sumy z tłem, i pewny nadmiar stwierdzaj tylko z dolnej wartości.
 
 Pliki wynikowe pochodzą z danych KBR i nie trafiają do gita.
+
+## Eksport popytu dla SUMO
+
+`sumo-export` zapisuje przejazdy aut w Ringu 2 w oknie `report.handoff_hours` z jednego runu. Format, gwarancje i ograniczenia są w
+[kontrakcie](../docs/sumo-demand-contract.md). Najlepiej użyć runu z linkstats: wtedy czasy przejazdu wzdłuż trasy pochodzą z symulacji, a nie
+z prędkości swobodnej, i raport ma porównanie z liczbą aut policzoną przez MATSim. Polecenie przerywa pracę, gdy liczby aut z eksportu różnią się od tras z runu
+na którymkolwiek odcinku w którejkolwiek godzinie.
+
+Granicę robi `ring2` i jest ona **tymczasowa** ([D14](../docs/decisions.md#d14-provisional-ring-2-boundary)). Inny poligon: `--boundary <plik.geojson>`.
+Eksport i granica pochodzą z danych KBR i nie trafiają do gita.
 
 ## Pochodzenie
 

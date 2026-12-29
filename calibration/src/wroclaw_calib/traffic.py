@@ -101,12 +101,40 @@ def selected_car_routes(plans: Path) -> dict[str, list[list[str]]]:
     return routes
 
 
+def leave_times(
+    dep: float, trav: float, route: np.ndarray, seconds: np.ndarray
+) -> np.ndarray:
+    """When the car leaves each link of its route (row numbers); the last value is the arrival.
+
+    The travel time is spread over the links in proportion to `seconds`: per link (free flow), or link x hour of the day.
+    The car starts at the end of the first link, then drives the others to their end.
+    """
+    if seconds.ndim == 1:
+        passed = np.concatenate([[0.0], np.cumsum(seconds[route[1:]])])
+        return dep + trav * passed / passed[-1]
+    hour = np.full(len(route) - 1, int(dep // 3600) % HOURS)
+    for _ in range(
+        2
+    ):  # the hour in which a link is entered, then again with better times
+        passed = np.concatenate([[0.0], np.cumsum(seconds[route[1:], hour])])
+        left = dep + trav * passed / passed[-1]
+        hour = (left[:-1] // 3600).astype(np.int64) % HOURS
+    return left
+
+
 def hourly_volumes(
-    links: pd.DataFrame, legs: pd.DataFrame, routes: dict[str, list[list[str]]]
+    links: pd.DataFrame,
+    legs: pd.DataFrame,
+    routes: dict[str, list[list[str]]],
+    seconds: np.ndarray | None = None,
 ) -> Links:
-    """Cars leaving each link per hour of the day, as MATSim counts them: the last link is never left."""
+    """Cars leaving each link per hour of the day, as MATSim counts them: the last link is never left.
+
+    `seconds`: see `leave_times`; default is free flow.
+    """
     index = {k: i for i, k in enumerate(links.link)}
-    free = (links.length / links.freespeed).to_numpy()
+    if seconds is None:
+        seconds = (links.length / links.freespeed).to_numpy()
     cells, missing = [], 0
     for person, d in legs.groupby("person", sort=False):
         mine = routes.get(person, [])
@@ -115,9 +143,7 @@ def hourly_volumes(
             if len(route) < 2:
                 continue
             i = np.fromiter((index[k] for k in route), dtype=np.int64, count=len(route))
-            # the car starts at the end of the first link, then drives the others to their end
-            passed = np.concatenate([[0.0], np.cumsum(free[i[1:]])])
-            left = dep + trav * passed[:-1] / passed[-1]
+            left = leave_times(dep, trav, i, seconds)[:-1]
             cells.append(i[:-1] * HOURS + (left // 3600).astype(np.int64) % HOURS)
     n = len(links) * HOURS
     flat = np.concatenate(cells) if cells else np.empty(0, dtype=np.int64)

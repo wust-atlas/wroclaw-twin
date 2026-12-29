@@ -120,3 +120,13 @@ Entries superseded on 2026-11-12 were condensed. D1-D13 were written on a branch
 - **Decision:** manual cleaning of OSM is dropped and the timing pilot is closed. The only OSM content we need is traffic signals and real speed-reducing features (stop signs, speed bumps). They will be detected later from oblique imagery of Wrocław and city data, then overlaid on OSM. That pipeline is not started.
 - **Supersedes:** D4, D6, D7, D8 and D9 in full; the cleaning parts of D2 and D3; the cleaning parts of D10 and D11 (see the status line of each).
 - **Where the cleaning work is:** the pilot, the zone partition, and the ownership and JOSM scripts are on `banacchini/sumo-setup`. A new cleaning effort, if any, starts from that branch.
+
+## D14: Provisional RING 2 boundary
+
+- **Date:** 2026-12-29
+- **Status:** PROVISIONAL (until the RING 2 polygon required by D12 is digitised and accepted by the owner of the SUMO network)
+- **Decision:** for the first demand export RING 2 is the convex hull of the KBR 2024 count points of Ring 2, moved outwards by 200 m. A link belongs to it if at least one of its end nodes lies inside, the rule of D3 for segments.
+- **Rationale:** it can be made again with one command (`wroclaw-calib ring2`), encloses all count points of Ring 1 and Ring 2, and gives entry and exit links that reach one segment out.
+- **Not claimed:** it does not follow streets, the river or the railway, and nobody has checked its junctions. Some trips leave it and come back.
+- **Alternatives:** a concave hull (cuts deep between distant points); a hand-drawn polygon like RING 1 (better, needs the network owner).
+- **To replace it:** put one polygon in lon/lat into a GeoJSON file and set `sumo_export.boundary` in `calibration/configs/calibration.yaml`, or pass `--boundary`. The file stays out of git, because it is computed from KBR data.

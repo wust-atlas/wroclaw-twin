@@ -1,6 +1,6 @@
 # MATSim part of the Wrocław twin: project brief
 
-**State of 2026-12-28.** Start here to learn where the MATSim work stands; details are in the
+**State of 2026-12-29.** Start here to learn where the MATSim work stands; details are in the
 linked documents. How to keep this file current: [last section](#keeping-this-file-current).
 
 This repository is public. Figures derived from the KBR 2024 microdata (targets, simulated shares, calibrated
@@ -33,7 +33,8 @@ record in this repository.
 | MATSim covers the whole city; the SUMO model ends at Ring 2 | decided 2026-11-12, [D12](decisions.md#d12-matsim-area-and-sumo-boundary) |
 | MATSim gives demand, SUMO does the traffic and signals. MATSim's queue model has no intersection dynamics fit for signal control | stated |
 | Traffic from outside enters as demand at the city boundary; nobody is modelled outside the city | stated; in the plans as subpopulation `external` |
-| MATSim and SUMO networks are built separately and their edges mapped to each other | stated 2026-12-07; the mapping does not exist |
+| MATSim and SUMO networks are built separately and their edges mapped to each other | stated 2026-12-07; the mapping does not exist. Open again: with the same net file link id = edge id, with any other build it is not ([test](sumo-demand-contract.md#link-ids-when-may-link-id--edge-id)) |
+| The export gives SUMO full traffic: every sampled car becomes 10 on the same route, spread over ten minutes. The Ring 2 polygon is provisional | proposed 2026-12-29; [contract](sumo-demand-contract.md), [D14](decisions.md#d14-provisional-ring-2-boundary) |
 | Calibrate to KBR 2024, residents only. Ring 3 counts are held out for validation | [`calibration.yaml`](../calibration/configs/calibration.yaml) |
 | No freight; only passenger cars are compared with counts | `calibration.yaml`, `counts.py` |
 | Calibration uses the network with measured speeds; the parking charge in the centre stays off and goes only with the constants calibrated with it | stated 2026-12-28; `calibration.yaml` |
@@ -52,12 +53,13 @@ record in this repository.
 | Building and running a 1% simulation | [`matsim-uruchomienie.md`](matsim-uruchomienie.md) |
 | Scenario class, one-thread engine for small samples; off by default: taste variation, parking charge in the centre, background cars, extra time for teleported modes | `src/main/java/` |
 | Demo config; calibration config | `config/config_1pct_run.xml`; `config/config_1pct_calib.xml` |
-| `wroclaw-calib`: `targets`, `calibrate`, `evaluate`, `validate`, `report` and others; `network` (measured speeds), `volumes` (model against counts), `background` (background cars, experimental) | [`calibration/README.md`](../calibration/README.md) |
+| `wroclaw-calib`: `targets`, `calibrate`, `evaluate`, `validate`, `report` and others; `network` (measured speeds), `volumes` (model against counts), `background` (background cars, experimental), `sumo-export` (car trips inside Ring 2, 10–13) | [`calibration/README.md`](../calibration/README.md) |
+| Format of the demand for SUMO, draft 0.1, with a synthetic example that runs in SUMO | [`sumo-demand-contract.md`](sumo-demand-contract.md) |
 | Experiment protocols and results | [`experiments/`](experiments/) |
 | Plans and network (1% and 10%), KBR files, targets, run outputs, calibrated constants | **not in git**: `data/`, `runs/` |
 
 Does not exist: a 10% config in the repository, public transport on the network, the MATSim to SUMO link mapping,
-the demand export for SUMO.
+an accepted Ring 2 polygon.
 
 ## Findings and how solid they are
 
@@ -150,7 +152,8 @@ older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade firs
   not been settled with the supervisor.
 - **Mode definitions** (scooter counts as bike, taxi as ride, motorcycle and van as car) are working choices, not
   confirmed by the team.
-- **Format of the export to SUMO** is undefined.
+- **Format of the export to SUMO** is a draft that the owner of the SUMO network has not agreed yet. It has no `ride`, public transport or bicycles.
+- **The build of the MATSim network is unknown**: OSM extract, `netconvert` version and options. Without them its link ids cannot be reproduced.
 
 ## Next steps, in order
 
@@ -161,7 +164,8 @@ Proposed order, not yet agreed by the team.
 2. **Get ITS data for 2024 with detector occupancy** to settle the peaks. Occupancy tells a street with little traffic from a jammed one, which
    the counts alone cannot. Then choose between peak-low and peak-high, or replace both, and refit the background (correction taken from a run with
    the new background). Recalibrate the constants only after that.
-3. **Build the SUMO handoff on 10–13**: format, link mapping, area totals. It needs no answer about the peaks, but nothing from it holds for single streets.
+3. **Finish the SUMO handoff on 10–13.** The export exists. Left: agree the [contract](sumo-demand-contract.md), get the build recipe of the network, choose the same net file or a mapping,
+   replace the provisional polygon. It needs no answer about the peaks, but nothing from it holds for single streets.
 4. **Get final plans and the final network.** Ask for: destinations at realistic
    distances, residents' trips out of the city, midday and business trips, and a decision on through traffic. The last three make the background smaller.
 5. **Repeat with the final inputs**: `network`, realistic pt and ride times (`extraTravelTime`, see [T](experiments/2026-12-28-car-volumes.md)), calibration
