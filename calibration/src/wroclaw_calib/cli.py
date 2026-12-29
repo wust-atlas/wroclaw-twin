@@ -87,6 +87,23 @@ def main(argv=None):
         "--out",
         help="new network file (default: calibration.network, the one that calibration uses)",
     )
+    nf = sub.add_parser(
+        "network-fix",
+        help="copy of the network with corrected lanes and capacities, and the same lanes as OSM tags for SUMO",
+    )
+    nf.add_argument(
+        "--osm", required=True, help="OSM extract with the roads (.osm or .pbf)"
+    )
+    nf.add_argument("--source", default="data/matsim/network.xml.gz")
+    nf.add_argument("--out", required=True, help="new network file")
+    nf.add_argument(
+        "--osm-out", help="copy of --osm with the patched lanes, input for netconvert"
+    )
+    nf.add_argument(
+        "--capacity-rule",
+        action="store_true",
+        help="also set the capacity per lane by junction (experimental, failed a criterion)",
+    )
     vo = sub.add_parser(
         "volumes", help="cars per area and hour against the counts, mean over runs"
     )
@@ -203,6 +220,18 @@ def main(argv=None):
         if not out:
             raise SystemExit("calibration.network is empty: give --out")
         print(build(s, s.path(a.source), s.path(out)).round(3).to_string(index=False))
+    elif a.cmd == "network-fix":
+        from .netfix import build as build_fix
+
+        info = build_fix(
+            s,
+            s.path(a.osm),
+            s.path(a.source),
+            s.path(a.out),
+            s.path(a.osm_out) if a.osm_out else None,
+            capacities=a.capacity_rule,
+        )
+        print(json.dumps(info, indent=2))
     elif a.cmd == "volumes":
         from pathlib import Path
 

@@ -32,6 +32,7 @@ uv run wroclaw-calib score <katalog_runu>   # udziały mieszkańców i błąd wz
 uv run wroclaw-calib baseline --out <plik.md> nazwa=<katalog_runu> ...
 uv run wroclaw-calib report <katalog_runu> [--low-run <katalog_runu>]  # raport SimWrapper o jednym runie
 uv run wroclaw-calib network                # sieć ze zmierzonymi prędkościami; wymagana przed calibrate i evaluate
+uv run wroclaw-calib network-fix --osm <drogi.osm> --out <sieć.xml.gz> [--osm-out <drogi_poprawione.osm>] [--capacity-rule]  # pasy; przepustowości eksperymentalnie
 uv run wroclaw-calib volumes <katalog_runu>... [--out <katalog>]      # model / pomiar dla obszarów i godzin
 uv run wroclaw-calib background <katalog_runu> --out <katalog>        # auta tła dopasowane do pomiarów (eksperymentalne)
 uv run wroclaw-calib ring2                  # tymczasowa granica Ringu 2, potrzebna przed sumo-export
@@ -52,6 +53,23 @@ sieci nie są ważne na drugiej, więc nie mieszaj ich.
 **Opłata za wjazd do centrum jest wyłączona.** Kto jej potrzebuje, podaje w `evaluate --args` komplet
 `--config:centreParking.*` i razem z nim stałe skalibrowane przy tej opłacie. Stałe z opłatą i bez niej nie są wymienne.
 Wartość opłaty i te stałe pochodzą z danych KBR, więc są tylko lokalnie.
+
+## Poprawki pasów i przepustowości
+
+`network-fix` poprawia kopię sieci (prędkości zostają bez zmian, więc można go użyć przed `network` albo po nim):
+
+1. pasy, których brakuje w OSM, bierze z [`configs/network_lanes.yaml`](configs/network_lanes.yaml), po identyfikatorze drogi OSM i kierunku;
+2. pasów tylko dla autobusów nie liczy jako pasów dla aut;
+3. tylko z opcją `--capacity-rule`: przepustowość pasa zależy od tego, co jest na końcu odcinka, a nie od limitu prędkości (`network_fix` w
+   `configs/calibration.yaml`). Reguła jest eksperymentalna: usuwa większość wąskich gardeł, ale nie spełniła jednego z kryteriów i tworzy kilka nowych.
+
+Obok sieci zapisuje `network_fix.csv` ze wszystkimi zmianami. Pomiary ruchu nie są tu używane.
+
+**Dla SUMO:** `--osm-out` zapisuje ten sam plik OSM z dopisanymi tagami `lanes`, który jest wejściem dla `netconvert`. Pasy autobusowe zamyka
+dopiero opcja `--osm.lane-access`. Punkt 3 dotyczy tylko MATSima.
+
+Nowy wpis: `way`, `direction`, `lanes` i dowód z mapy w `evidence`; sam pomiar ruchu nim nie jest. Gdy droga dostanie w OSM tag `lanes`, polecenie zatrzyma się
+i wpis trzeba usunąć. Plik OSM przygotowuje `osmium tags-filter <wyciąg>.pbf w/highway -o drogi.osm`, a potem przycięcie do obszaru sieci.
 
 ## Jak działa `calibrate`
 
@@ -192,4 +210,5 @@ Opisy metody i wyników, bez liczb pochodzących z mikrodanych KBR:
 - [2026-12-28, natężenia aut](../docs/experiments/2026-12-28-car-volumes.md): skąd różnica względem pomiarów i ile z niej
   da się usunąć;
 - [2026-12-29, baza ludności](../docs/experiments/2026-12-29-population-base.md): czy liczba mieszkańców wyjaśnia nadmiar aut
-  w szczycie (nie).
+  w szczycie (nie);
+- [2026-12-29, pasy i przepustowości](../docs/experiments/2026-12-29-network-capacity.md): błędy sieci i ich wpływ na ruch.
