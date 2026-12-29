@@ -222,3 +222,18 @@ def test_patch_in_the_repository_is_valid():
 
     s = settings.load()
     assert netfix.read_patch(s.path(s["network_fix"]["lanes"]))
+
+
+def test_osm_file_can_be_patched_without_a_matsim_network(tmp_path):
+    from wroclaw_calib import settings
+
+    osm, _ = make(tmp_path, side="tertiary")
+    patch = tmp_path / "p.yaml"
+    patch.write_text("- {way: 11, direction: forward, lanes: 2, evidence: x}\n")
+    s = settings.load()
+    s["network_fix"]["lanes"] = str(patch)
+    out = tmp_path / "y.osm"
+    assert netfix.build(s, osm, None, None, out) == {"osm_ways_changed": 2}
+    assert netfix.read_osm(out).ways["11"][0]["lanes"] == "2"
+    with pytest.raises(ValueError, match="nothing to write"):
+        netfix.build(s, osm, None, None)

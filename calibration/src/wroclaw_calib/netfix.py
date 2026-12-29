@@ -475,15 +475,24 @@ def write_network(src: Path, out: Path, fixed: pd.DataFrame) -> int:
     return changed
 
 
-def build(s, osm_path: Path, src: Path, out: Path, osm_out: Path | None = None, capacities=False) -> dict:  # fmt: skip
+def build(s, osm_path: Path, src: Path | None, out: Path | None, osm_out: Path | None = None, capacities=False) -> dict:  # fmt: skip
+    """Writes the fixed network to `out`, the fixed OSM file to `osm_out`, or both."""
     c = s["network_fix"]
-    out = Path(out)
-    if out.resolve() == Path(src).resolve():
+    if not out and not osm_out:
+        raise ValueError("nothing to write: give --out, --osm-out or both")
+    if out and Path(out).resolve() == Path(src).resolve():
         raise ValueError("the fixed network needs a file of its own")
     if osm_out and Path(osm_path).suffix == ".pbf":
         raise ValueError("--osm-out needs an .osm file as --osm: osmium cat x.pbf -o x.osm")  # fmt: skip
     osm, patch = read_osm(osm_path), read_patch(s.path(c["lanes"]))
     check_patch(patch, osm.ways)
+    done = {}
+    if osm_out:
+        changes = osm_changes(patch, osm.ways)
+        done["osm_ways_changed"] = write_osm(osm_path, Path(osm_out), changes)
+    if not out:
+        return done
+    out = Path(out)
     links, _ = read_links(src)
     fixed = fixed_links(links, osm, patch, c["free"], c["interrupted"], capacities)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -503,8 +512,7 @@ def build(s, osm_path: Path, src: Path, out: Path, osm_out: Path | None = None, 
             w for w, di in patch if (w, di) not in hit
         ),  # fmt: skip
         "capacity_rule": capacities,
+        **done,
     }
-    if osm_out:
-        info["osm_ways_changed"] = write_osm(osm_path, Path(osm_out), osm_changes(patch, osm.ways))  # fmt: skip
     (out.parent / "network_fix.json").write_text(json.dumps(info, indent=2))
     return info

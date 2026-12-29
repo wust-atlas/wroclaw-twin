@@ -89,15 +89,19 @@ def main(argv=None):
     )
     nf = sub.add_parser(
         "network-fix",
-        help="copy of the network with corrected lanes and capacities, and the same lanes as OSM tags for SUMO",
+        help="copy of the network with corrected lanes and limits, and the same as OSM tags for SUMO",
     )
     nf.add_argument(
         "--osm", required=True, help="OSM extract with the roads (.osm or .pbf)"
     )
     nf.add_argument("--source", default="data/matsim/network.xml.gz")
-    nf.add_argument("--out", required=True, help="new network file")
     nf.add_argument(
-        "--osm-out", help="copy of --osm with the patched lanes, input for netconvert"
+        "--out",
+        help="new network file; leave it out to write only --osm-out, then no network is needed",
+    )
+    nf.add_argument(
+        "--osm-out",
+        help="copy of --osm with the patched lanes and limits, input for netconvert",
     )
     nf.add_argument(
         "--capacity-rule",
@@ -227,7 +231,7 @@ def main(argv=None):
             s,
             s.path(a.osm),
             s.path(a.source),
-            s.path(a.out),
+            s.path(a.out) if a.out else None,
             s.path(a.osm_out) if a.osm_out else None,
             capacities=a.capacity_rule,
         )
