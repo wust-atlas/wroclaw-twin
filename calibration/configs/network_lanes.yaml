@@ -162,3 +162,5 @@
 #     cars, netconvert closes the right one. Little traffic
 #   1305447065 (Pomorska), 29279770 (Reymonta): rebuilt when the image was taken. 1357871076 (Krupnicza): in shadow. Kept as in OSM
 #   1125455339 (mosty Chrobrego): the layout may have changed after the image
+#   126668204, 1360452174 (Ramiszów, outside the city): 1 lane each way, as in OSM. They have no maxspeed and get 50; the image does not show
+#     whether the part through the fields is outside the built-up area, where 90 is legal

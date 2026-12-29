@@ -22,8 +22,9 @@ numbers out. They are in the local run reports.
 - **The population base does not explain the peaks.** The plans give the residents added by the 2024 estimate households and cars that the survey's own household
   table does not have. Cutting the residents to that table lowers the peaks everywhere, but not enough ([below](#lead-the-population-behind-the-survey)).
 - **The peak question now waits for ITS data** with detector occupancy (next step 2). Until it arrives there are no more runs, fits or recalibrations to settle the peaks.
-- **The network has wrong capacities and a few wrong lane counts.** The lanes are fixed by a patch that also fits the SUMO build; a rule for the capacities failed one of its
-  criteria and stays experimental ([experiment](experiments/2026-12-29-network-capacity.md)). Neither explains the peaks: the wrong bottlenecks hid a part of the excess.
+- **The network has corrected lanes, bus lanes and limits**, checked on an orthophoto. It passed a 10% check and is the calibration default; the constants still come from the old one.
+  The same patch fits the SUMO build ([handover](sumo-network-handover.md)). A rule for the capacities failed a criterion and stays off ([experiment](experiments/2026-12-29-network-capacity.md)).
+  None of this explains the peaks: the wrong bottlenecks hid a part of the excess.
 - The inputs (plans, network) are temporary. Every calibrated constant is tied to them and will have to be redone.
 
 ## Decisions
@@ -40,7 +41,8 @@ record in this repository.
 | The export gives SUMO full traffic: every sampled car becomes 10 on the same route, spread over ten minutes. The Ring 2 polygon is provisional | proposed 2026-12-29; [contract](sumo-demand-contract.md), [D14](decisions.md#d14-provisional-ring-2-boundary) |
 | Calibrate to KBR 2024, residents only. Ring 3 counts are held out for validation | [`calibration.yaml`](../calibration/configs/calibration.yaml) |
 | No freight; only passenger cars are compared with counts | `calibration.yaml`, `counts.py` |
-| Calibration uses the network with measured speeds; the parking charge in the centre stays off and goes only with the constants calibrated with it | stated 2026-12-28; `calibration.yaml` |
+| Calibration uses the network with corrected lanes and limits (`network-fix`), then measured speeds; the capacity rule stays off | stated 2026-12-29, after the [check](experiments/2026-12-29-network-capacity.md#second-round-the-network-for-calibration) |
+| The parking charge in the centre stays off and goes only with the constants calibrated with it | stated 2026-12-28; `calibration.yaml` |
 | Demand that the plans lack is a separate subpopulation `background`, fitted to the counts and off by default. It is a statistical fit, not survey-based demand | stated 2026-12-28; [car volumes](experiments/2026-12-28-car-volumes.md) |
 | Neither background is accepted. The new fit is the one to develop: experimental, off by default | stated 2026-12-28; [S](experiments/2026-12-28-car-volumes.md) |
 | The background at the peaks stays open, as two scenarios: **peak-low** (none inside the city) and **peak-high** (lower edge of the assumed profile). The constants are recalibrated for neither | stated 2026-12-28; same |
@@ -58,8 +60,9 @@ record in this repository.
 | Scenario class, one-thread engine for small samples; off by default: taste variation, parking charge in the centre, background cars, extra time for teleported modes | `src/main/java/` |
 | Demo config; calibration config | `config/config_1pct_run.xml`; `config/config_1pct_calib.xml` |
 | `wroclaw-calib`: `targets`, `calibrate`, `evaluate`, `validate`, `report` and others; `network` (measured speeds), `volumes` (model against counts), `background` (background cars, experimental), `sumo-export` (car trips inside Ring 2, 10–13) | [`calibration/README.md`](../calibration/README.md) |
-| `wroclaw-calib network-fix`: lanes that OSM lacks and bus lanes, for the network and as tags for `netconvert`; `--capacity-rule` is experimental | [`calibration/README.md`](../calibration/README.md) |
+| `wroclaw-calib network-fix`: lanes, bus lanes and missing limits, for the network and as tags for `netconvert`; `--capacity-rule` is experimental | [`calibration/README.md`](../calibration/README.md) |
 | Format of the demand for SUMO, draft 0.1, with a synthetic example that runs in SUMO | [`sumo-demand-contract.md`](sumo-demand-contract.md) |
+| Handover for the SUMO network: patch, `netconvert` options, proposed build recipe | [`sumo-network-handover.md`](sumo-network-handover.md) |
 | Experiment protocols and results | [`experiments/`](experiments/) |
 | Plans and network (1% and 10%), KBR files, targets, run outputs, calibrated constants | **not in git**: `data/`, `runs/` |
 
@@ -98,7 +101,7 @@ All from [the experiment](experiments/2026-12-28-car-volumes.md), with the tempo
 | Residents and visitors alone are too many on Ring 1 at 6:00 and 7:00 | Verified. Elsewhere the excess depends on the assumed background |
 | Cause of that excess | **Unknown.** Timing alone does not explain it, nor does an even cut of the residents to the household base ([2026-12-29](experiments/2026-12-29-population-base.md)). Left: the number of trips together with their timing, destinations or place of residence |
 | Share of through traffic | **Unknown**: the counts cannot tell. 10% is assumed; Ring 1 and Ring 2 hardly react to it |
-| Wrong matches of count points are not the main cause | Supported: ratios hardly change without the suspicious ones; nobody has checked them by hand |
+| Wrong matches of count points are not the main cause | Supported: ratios hardly change without the suspicious ones. Three were checked on the map: one was wrong and is corrected. The rest are not checked |
 | Capacity per lane follows the speed limit, not the junctions, so short links between junctions became bottlenecks | Verified on the network file. A rule by junction removes most of them but makes a few new ones ([2026-12-29](experiments/2026-12-29-network-capacity.md)) |
 | Wrong bottlenecks do not cause the excess on Ring 1 at the peaks | Verified on three fresh seeds: without them it grows. Constants not recalibrated |
 | Volumes on single streets | **Do not use**: many points are far from their count |
@@ -152,8 +155,9 @@ older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade firs
 ## Open questions and risks
 
 - **Plans and network are not final.** No date is known for final versions.
-- **Lane patch** (`network_lanes.yaml`): evidence from OSM only, not checked on an orthophoto. The calibration still uses the network without it.
-- **Tertiary streets without a speed tag** are driven at 80 km/h, about 190 km of them. Not fixed.
+- **Lane patch** (`network_lanes.yaml`): the imagery is probably from April 2024, the service does not give a date. The end of the file lists what it does not settle.
+- **Speed limits.** Tertiary streets without a tag get 50 km/h; some outside the city may have 90. Primary and secondary links without a tag (about 9 km) still run at 100. Not fixed.
+- **Roads closed to cars in OSM** (`access=no` and similar, about 20 km) are open in the MATSim network. Not fixed.
 - **Background cars** have no known purpose, cannot change mode and absorb every other error of the model. They are tied to the plans, the network and the
   constants, and must be fitted again after any change of these.
 - **The population base** is unresolved, although it is not the cause of the peaks alone, see the [lead](#lead-the-population-behind-the-survey). It affects the size of the background.
@@ -166,7 +170,7 @@ older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade firs
 - **Mode definitions** (scooter counts as bike, taxi as ride, motorcycle and van as car) are working choices, not
   confirmed by the team.
 - **Format of the export to SUMO** is a draft that the owner of the SUMO network has not agreed yet. It has no `ride`, public transport or bicycles.
-- **The build of the MATSim network is unknown**: OSM extract, `netconvert` version and options. Without them its link ids cannot be reproduced.
+- **The build of the MATSim network is unknown**: OSM extract, `netconvert` version and options. A reproducible recipe is [proposed](sumo-network-handover.md#proposed-recipe), not agreed.
 
 ## Next steps, in order
 
@@ -178,11 +182,11 @@ Proposed order, not yet agreed by the team.
 2. **Get ITS data for 2024 with detector occupancy** to settle the peaks. Occupancy tells a street with little traffic from a jammed one, which
    the counts alone cannot. Then choose between peak-low and peak-high, or replace both, and refit the background (correction taken from a run with
    the new background). Recalibrate the constants only after that.
-3. **Finish the SUMO handoff on 10–13.** The export exists. Left: agree the [contract](sumo-demand-contract.md), get the build recipe of the network, choose the same net file or a mapping,
+3. **Finish the SUMO handoff on 10–13.** The export exists. Left: agree the [contract](sumo-demand-contract.md), agree the proposed [build recipe](sumo-network-handover.md) of the network, choose the same net file or a mapping,
    replace the provisional polygon. It needs no answer about the peaks, but nothing from it holds for single streets.
 4. **Get final plans and the final network.** Ask for: destinations at realistic
    distances, residents' trips out of the city, midday and business trips, and a decision on through traffic. The last three make the background smaller.
-5. **Repeat with the final inputs**: `network-fix` (after a check of the patch and of the junctions with the most delay), `network`, realistic pt and ride times (`extraTravelTime`, see [T](experiments/2026-12-28-car-volumes.md)), calibration
+5. **Repeat with the final inputs**: `network-fix` (after a check of what the patch file leaves open), `network`, realistic pt and ride times (`extraTravelTime`, see [T](experiments/2026-12-28-car-volumes.md)), calibration
    (choose sigma first), `background`, then judge at 10% on several fresh seeds. Check the suspicious count points by hand before that, Ring 1 and the cordon first.
 
 ## Keeping this file current

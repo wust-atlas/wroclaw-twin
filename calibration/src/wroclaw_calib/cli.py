@@ -82,7 +82,10 @@ def main(argv=None):
     n = sub.add_parser(
         "network", help="copy of the network with free speeds from measured KBR drives"
     )
-    n.add_argument("--source", default="data/matsim/network.xml.gz")
+    n.add_argument(
+        "--source",
+        help="network to start from (default: network_speeds.source, made by network-fix)",
+    )
     n.add_argument(
         "--out",
         help="new network file (default: calibration.network, the one that calibration uses)",
@@ -223,7 +226,12 @@ def main(argv=None):
         out = a.out or s["calibration"].get("network")
         if not out:
             raise SystemExit("calibration.network is empty: give --out")
-        print(build(s, s.path(a.source), s.path(out)).round(3).to_string(index=False))
+        source = s.path(a.source or s["network_speeds"]["source"])
+        if not source.is_file():
+            raise SystemExit(
+                f"{source} does not exist. Make it with: wroclaw-calib network-fix"
+            )
+        print(build(s, source, s.path(out)).round(3).to_string(index=False))
     elif a.cmd == "network-fix":
         from .netfix import build as build_fix
 

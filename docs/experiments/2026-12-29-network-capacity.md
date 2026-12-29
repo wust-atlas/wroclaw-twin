@@ -83,14 +83,15 @@ Verdicts only: simulated volumes and their ratios to counts stay in the local re
 
 ## Second round: the network for calibration
 
-Status: **criteria written before the runs**, results below when they exist.
+Status: **done; F meets the criteria and is the calibration default**, with one speed limit left open. The criteria were written before the runs.
 
 The fixed network, **F**, is made from the base network in this order: `network-fix` (lanes, bus lanes, limits), then `network` (measured speeds). The capacity rule stays off.
 Changes against B:
 
 - **Lanes checked on the orthophoto.** Every entry of the patch file says what was seen. The file also lists what was checked and needs no change, and what the image does not settle.
 - **Bus lanes only where the lane is known.** 170 of the 179 links with bus lanes had tags for each lane, and the busiest of them agree with the orthophoto. The other nine had only a
-  number (`lanes:bus=1`), which does not say whether `lanes` counts the bus lane. Such a number closes nothing now. Seven of these ways were settled on the image and stand in the patch file.
+  number (`lanes:bus=1`), which does not say whether `lanes` counts the bus lane. Such a number closes nothing now. Six of these ways were settled on the image and stand in the patch file; three
+  were not.
   Way 30999141 has two lanes for cars again.
 - **Tertiary streets without a limit** get 50 km/h, or what their tags imply (`PL:rural` 90). It was 80, the default of `netconvert`. 840 links, 185 km. Their capacity follows the limit,
   as everywhere in this network: 900 per lane instead of 1800. Most of these streets lie more than 12 km from the centre, where some are rural roads on which 90 is legal.
@@ -111,3 +112,19 @@ F becomes the calibration default if all four hold.
 - **S4, no false bottleneck:** a changed link among the 20 with the most delay is looked at on the map. If its lanes or limit turn out wrong, F fails.
 
 Agreement with counts at the peaks does not decide, as before. Ring 3 is reported only.
+
+### Results
+
+| Criterion | Verdict |
+|---|---|
+| S1, no gridlock | **Met.** On all twelve runs every car trip arrived; no vehicle was stuck or removed |
+| S2, shares | **Met.** Every mode is also within its tolerance on every seed, on both networks |
+| S3, volumes by area and hour | **Met**, with and without background. No area-hour needed an explanation |
+| S4, no false bottleneck | **Not failed, one limit open.** Three changed links are among the 20 with the most delay. The orthophoto confirms the lanes of all three |
+
+The three links of S4: 1284838796 (Krzywoustego, 2 lanes) and 553134953 (Buforowa, 1 lane and a bus lane) are right. 126668204 (near Ramiszów, outside the city) has the right lanes, but no `maxspeed`
+and no sign in OSM. It gets 50 km/h by the rule for tertiary streets. If its part through the fields is outside the built-up area, 90 is legal, and its capacity here is too low as well. It is a bottleneck in
+the morning only since this change, so the limit should be checked on site.
+
+What this does not say: the constants and the background still come from network A. They pass here, but they were not calibrated on F and have to be redone with the final inputs. The runs do not show that F
+agrees better with the counts, and were not meant to: F is the default because its lanes and limits are better supported by the map.

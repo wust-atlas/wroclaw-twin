@@ -72,3 +72,22 @@ def test_only_slow_links_in_the_band_change(network, tmp_path):
     _, new = speeds.read_network(out)
     assert np.allclose(new.freespeed / old.freespeed, [0.5, 0.5, 1, 1])
     assert (new.drop(columns="freespeed") == old.drop(columns="freespeed")).all().all()
+
+
+def test_network_command_starts_from_the_fixed_network(monkeypatch, tmp_path):
+    from wroclaw_calib import cli, settings
+
+    s = settings.load()
+    s["network_speeds"]["source"] = str(tmp_path / "fixed.xml.gz")
+    monkeypatch.setattr(cli.settings, "load", lambda p: s)
+    used = []
+    monkeypatch.setattr(
+        speeds, "build", lambda s, src, out: used.append(src) or pd.DataFrame()
+    )
+    with pytest.raises(SystemExit, match="network-fix"):
+        cli.main(["network", "--out", str(tmp_path / "out.xml.gz")])
+    assert not used
+
+    (tmp_path / "fixed.xml.gz").touch()
+    cli.main(["network", "--out", str(tmp_path / "out.xml.gz")])
+    assert used == [tmp_path / "fixed.xml.gz"]
