@@ -752,7 +752,7 @@ def prepare(s, run_dir: Path, progress=print) -> Problem:
 
     d = usable(targets, c["areas"], hours)
     points = d.drop_duplicates(KEY)[[*KEY, "area", "x2180", "y2180"]]
-    m = cnt.match_points(points, links)
+    m = cnt.match_points(points, links, cnt.reviewed(s))
     m["counted"] = d.groupby(KEY).target_d.sum().reindex(pd.MultiIndex.from_frame(m[KEY])).to_numpy()  # fmt: skip
     m = m[m.link_row >= 0]
     cordon = m[m.area.isin(s["targets"]["counts"]["gateway_areas"])]

@@ -51,3 +51,24 @@ def test_counts_use_only_the_counted_hours(run):
     assert sorted(hours.hour.unique()) == [7, 8]
     a = counts.by_area(directions).set_index("area")
     assert a.loc["Ring 3", "ratio"] == 0.5 and a.loc["Ring 1", "matched"] == 0
+
+
+def test_a_reviewed_match_replaces_the_nearest_link(run):
+    links = traffic.read_links(run)
+    twin = links.iloc[[1]].assign(link="twin", x0=360008, x1=360008, vol_car=500)
+    links = pd.concat([links, twin], ignore_index=True)
+    m = counts.match_points(points(), links, {("P", "S", "N"): "twin"}).iloc[0]
+    assert links.link[m.link_row] == "twin" and m.doubt == ""
+    assert m.dist_m == pytest.approx(5)
+    with pytest.raises(ValueError, match="nowhere"):
+        counts.match_points(points(), links, {("P", "S", "N"): "nowhere"})
+
+
+def test_reviewed_matches_are_read_from_a_file(tmp_path):
+    p = tmp_path / "m.csv"
+    p.write_text("point_id,src,dst,link,evidence\nP,S,N,b,name of the street\n")
+    assert counts.read_matches(p) == {("P", "S", "N"): "b"}
+    assert counts.read_matches(tmp_path / "none.csv") == {}
+    p.write_text("point_id,src,dst,link,evidence\nP,S,N,b,\n")
+    with pytest.raises(ValueError, match="evidence"):
+        counts.read_matches(p)

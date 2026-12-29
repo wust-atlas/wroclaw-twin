@@ -1,13 +1,15 @@
 """Road counts of KBR 2024 against one run: count points matched to links, cars per hour compared.
 
-A count direction is matched to the link that lies close to the point and heads the same way. Nobody has
-checked the matches by hand, so doubtful ones are flagged and kept. Only passenger cars (category d) are
+A count direction is matched to the link that lies close to the point and heads the same way. Doubtful
+matches are flagged and kept. Matches that somebody has checked can be given in a file, see `read_matches`. Only passenger cars (category d) are
 compared, over the hours in which the point was counted.
 """
 
 from __future__ import annotations
 
 import math
+
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -41,7 +43,26 @@ def _distance(links: pd.DataFrame, x: float, y: float) -> np.ndarray:
     return np.hypot(x0 + t * dx - x, y0 + t * dy - y)
 
 
-def match_points(points: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
+def read_matches(path: Path | None) -> dict[tuple, str]:
+    """Reviewed matches, (point, src, dst) -> link id; empty without a file. CSV: point_id, src, dst, link, evidence."""
+    if path is None or not Path(path).exists():
+        return {}
+    d = pd.read_csv(path, dtype=str)
+    if d.isna().to_numpy().any():
+        raise ValueError(f"{path}: every match needs a link and evidence")
+    if d.duplicated(KEY).any():
+        raise ValueError(f"{path}: a direction stands twice")
+    return dict(zip(d[KEY].itertuples(index=False, name=None), d.link))
+
+
+def reviewed(s) -> dict[tuple, str]:
+    p = s["targets"]["counts"].get("matches")
+    return read_matches(s.path(p) if p else None)
+
+
+def match_points(
+    points: pd.DataFrame, links: pd.DataFrame, matches: dict | None = None
+) -> pd.DataFrame:
     """One row per point and direction: row number of the link (-1: none), distance, angle, doubt."""
     heading = np.degrees(
         np.arctan2(links.x1 - links.x0, links.y1 - links.y0)
@@ -57,6 +78,13 @@ def match_points(points: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
             continue
         dist = _distance(links, p.x2180, p.y2180)
         angle = np.abs((heading - BEARING[p.dst] + 180) % 360 - 180)
+        link = (matches or {}).get((p.point_id, p.src, p.dst))
+        if link is not None:
+            i = np.flatnonzero(links.link == link)
+            if not len(i):
+                raise ValueError(f"reviewed count match: link {link} is not in the network")  # fmt: skip
+            rows.append(dict(link_row=i[0], dist_m=dist[i[0]], angle_deg=angle[i[0]], doubt=""))  # fmt: skip
+            continue
         near = np.flatnonzero((dist <= MAX_DIST_M) & (angle <= MAX_ANGLE_DEG))
         if not len(near):
             rows.append(none)
@@ -82,7 +110,11 @@ def match_points(points: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
 
 
 def compare(
-    targets: pd.DataFrame, links: pd.DataFrame, hourly: np.ndarray, scale: float
+    targets: pd.DataFrame,
+    links: pd.DataFrame,
+    hourly: np.ndarray,
+    scale: float,
+    matches: dict | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(directions, hours): cars counted and simulated per direction, and per direction and hour.
 
@@ -91,7 +123,7 @@ def compare(
     points = targets.drop_duplicates(KEY)[
         [*KEY, "area", "x2180", "y2180", "lon", "lat"]
     ]
-    m = match_points(points, links)
+    m = match_points(points, links, matches)
     row = m.link_row.to_numpy()
     m["link"] = [links.link.iloc[i] if i >= 0 else None for i in row]
     h = targets.merge(m[[*KEY, "link_row"]], on=KEY).rename(

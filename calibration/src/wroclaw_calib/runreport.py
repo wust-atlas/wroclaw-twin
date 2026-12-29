@@ -310,8 +310,8 @@ def low_run_hours(run_dir: Path, s, counted: pd.DataFrame) -> pd.DataFrame:
     total = sum(cars.values()) if own is None else own
     scale = 1 / sample_size(run_dir)
     extra = cars.get(background.NAME, np.zeros((len(links), HOURS)))
-    _, h = counts.compare(counted, links, total, scale)
-    _, b = counts.compare(counted, links, extra, scale)
+    _, h = counts.compare(counted, links, total, scale, counts.reviewed(s))
+    _, b = counts.compare(counted, links, extra, scale, counts.reviewed(s))
     return h.assign(background=b.simulated)
 
 
@@ -381,12 +381,16 @@ def build(
     if count_file.exists():
         counted = pd.read_csv(count_file)
         directions, count_hours = counts.compare(
-            counted, lk.table, lk.hourly if own is None else own, scale
+            counted,
+            lk.table,
+            lk.hourly if own is None else own,
+            scale,
+            counts.reviewed(s),
         )
         areas = counts.by_area(directions)
         extra = legs[legs.group == background.NAME]
         extra = traffic.hourly_volumes(lk.table, extra, routes).hourly
-        _, of_background = counts.compare(counted, lk.table, extra, scale)
+        _, of_background = counts.compare(counted, lk.table, extra, scale, counts.reviewed(s))  # fmt: skip
         ranges = volume_ranges(
             count_hours.assign(background=of_background.simulated),
             s,
