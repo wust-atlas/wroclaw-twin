@@ -1,6 +1,7 @@
 # Does the population base explain the peak conflict? (2026-12-29)
 
-Status: **criteria written before the runs; fresh-seed runs not read yet.** This is a scenario and not a new default.
+Status: **finished. The population base does not explain the peak conflict**, by the criteria written before the runs ([results](#results)).
+This is a scenario and not a new default.
 
 Figures derived from the KBR microdata, the counts and the runs are not in this file. They are in `runs/population-base-2026-12-29/` on the
 machine that made the runs. Continues section S of the [car volumes experiment](2026-12-28-car-volumes.md).
@@ -83,3 +84,52 @@ measured speed on the sections of the KBR drives (annex 3.11) at 7-8 and 15-16, 
 
 Ring 3 is never fitted. Nothing is tuned after the first run on a fresh seed. A variant with recalibrated constants is allowed only as a separate, labelled result, after the
 shares have been reported. Runs stop by 08:00.
+
+## Results
+
+18 runs: BASE and RED, each blind, high and low, seeds 6001-6003. All cars arrived.
+
+**The peak hours before any fit that uses them (blind).** RED is closer to the counts than BASE in all three inner areas and at the left-out points, but the
+gain is small. In the morning only the points outside the rings come into the band; Ring 1 and Ring 2 stay above it from 6 to 8. In the afternoon as many
+hours are in the band as in BASE. The static ratios, which congestion cannot flatter, lead to the same
+conclusion. The speed comparison shows only small differences and rests on few sections in the centre.
+
+| Criterion | Result |
+|---|---|
+| H1 certain excess on Ring 1 | **not met, by a hair**: 6:00 comes into the band, 7:00 ends at its upper limit, with seeds on both sides |
+| H2 blind prediction | **not met**, morning and afternoon, by a wide margin |
+| H3 after the refit | **not met**: Ring 1 and Ring 2 have too few hours in the band; the anchor hours hold |
+| H4 held out | met, but Ring 3 is in the band in BASE too |
+| H5 size of the cut | **not met** (static): no factor from 0.5 to 1 brings Ring 1 or Ring 2 into the band in the morning |
+| H6 shares before recalibration | not met with the background at the peaks (car too low, pt too high, less so than in BASE); met without it |
+| A1, A4, A5 against | **hold**: A1 follows from H1, A4 from H5; the refit still puts the profile inside the city at its lower limit at 7:00 |
+| A2, A3 against | do not hold |
+
+**Verdict: does not explain, morning and afternoon.** H1 only separates this from "explains in part"; "explains" is ruled out by H2, H3 and H5 as well.
+
+*Added after the results were read; it does not change the verdict:* three other random draws of the households, low end, one seed each. Ring 1 at 7:00 stays at the
+upper limit of the band, two draws just inside and one just above. So H1 is a tie, not a clear failure. Had it been met, the verdict for both parts of the day would be
+"explains in part". The low end outside the rings at 6:00 also lies on the edge, just below the band in all three draws.
+
+**Does a background with a believable daily profile now fit the peaks?** Not in the morning on Ring 1 and Ring 2. In the afternoon the refit
+comes close, except on Ring 1 at 15 and 16, but it presses the profile to its lower limit from 14 to 17, and the blind prediction for 15 to 17 is too high on Ring 1 and Ring 2.
+
+**SUMO verdict**, area totals, between the low and the high end. Changes against BASE on the same seeds are in the last column. Single streets are not covered, and the overall
+verdict stays *not ready*.
+
+| Area | Usable | Depends on the assumed background | Not usable | Change |
+|---|---|---|---|---|
+| Cordon | all hours | - | - | none |
+| Ring 1 | 9-13, 19-20; 9 at the edge | 6, 8, 14-18 | 7, at the edge | 6 and 9 better |
+| Ring 2 | 9-13, 19 | 6-8, 14-18 | 20 | none |
+| Outside the rings | 6, 7, 9-13, 19; 6 at the edge | 8, 14-18 | 20 | 6 and 7 better, 16 worse |
+| Ring 3 (check) | 7, 9-13, 19-20 | 6, 8, 14-18 | - | 6 worse |
+
+At 20:00 Ring 2 and the points outside the rings are too low in both populations.
+
+**Reading.** Fewer car trips of residents lower the peaks in every area, so too many trips can be a part of the cause. It is not enough. The background
+fitted between the peaks grows and replaces more than half of the removed cars there inside the city, and a smaller part of them in the morning. Even without any
+background Ring 1 only just reaches the band at 7:00. Less congestion probably also lets more of the remaining cars through. What is left concerns when and where the trips go, or an uneven excess of trips, which an even cut cannot show.
+
+**No recalibrated variant was run.** The shares hold at the low end and miss at the high end, so new constants would depend on the assumed background. A higher car share could not
+lower the morning either.

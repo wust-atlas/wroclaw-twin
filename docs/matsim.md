@@ -1,6 +1,6 @@
 # MATSim part of the Wrocław twin: project brief
 
-**State of 2026-12-28.** Start here to learn where the MATSim work stands; details are in the
+**State of 2026-12-29.** Start here to learn where the MATSim work stands; details are in the
 linked documents. How to keep this file current: [last section](#keeping-this-file-current).
 
 This repository is public. Figures derived from the KBR 2024 microdata (targets, simulated shares, calibrated
@@ -19,8 +19,8 @@ numbers out. They are in the local run reports.
   structure and a worse fit, and it pushes the car share out of tolerance. Neither is accepted. The new one is developed further, as an experiment.
 - **The car demand is not ready for SUMO.** The handoff can be built on the hours **10 to 13**, with area totals only. Single streets still disagree with
   their counts, and trip durations are too short.
-- **A lead on the peaks:** the survey is expanded to a much larger population than in 2018, and nobody knows whether the added residents drive like
-  the respondents ([below](#lead-the-population-behind-the-survey)).
+- **The population base does not explain the peaks.** The plans give the residents added by the 2024 estimate households and cars that the survey's own household
+  table does not have. Cutting the residents to that table lowers the peaks everywhere, but not enough ([below](#lead-the-population-behind-the-survey)).
 - The inputs (plans, network) are temporary. Every calibrated constant is tied to them and will have to be redone.
 
 ## Decisions
@@ -89,7 +89,7 @@ All from [the experiment](experiments/2026-12-28-car-volumes.md), with the tempo
 | The new background has a steady mix; in the anchor hours (9–13, 19–20) areas and the held-out Ring 3 meet the criterion | Verified on three fresh seeds. The steady mix holds almost by construction |
 | With it the car share is too low and pt too high | Verified on each seed. Depends on the assumed background at the peaks; constants deliberately not recalibrated |
 | Residents and visitors alone are too many on Ring 1 at 6:00 and 7:00 | Verified. Elsewhere the excess depends on the assumed background |
-| Cause of that excess | **Unknown.** Timing alone does not explain it; the number of trips or their destinations must be part of it. The plans follow the survey, so its expansion needs a check ([lead](#lead-the-population-behind-the-survey)) |
+| Cause of that excess | **Unknown.** Timing alone does not explain it, nor does an even cut of the residents to the household base ([2026-12-29](experiments/2026-12-29-population-base.md)). Left: the number of trips together with their timing, destinations or place of residence |
 | Share of through traffic | **Unknown**: the counts cannot tell. 10% is assumed; Ring 1 and Ring 2 hardly react to it |
 | Wrong matches of count points are not the main cause | Supported: ratios hardly change without the suspicious ones; nobody has checked them by hand |
 | Volumes on single streets | **Do not use**: many points are far from their count |
@@ -100,8 +100,9 @@ area is not usable or the shares miss their tolerance.
 
 ### Lead: the population behind the survey
 
-**Hypothesis:** the plans have too many car trips because the survey is expanded to residents who drive less than the respondents. The figures were
-checked in the published KBR reports on 2026-12-28; the hypothesis is not tested.
+**Tested on 2026-12-29 as a scenario** ([protocol and results](experiments/2026-12-29-population-base.md)), 10%, three fresh seeds: residents cut to 73%, whole
+households, background fitted again. By the criteria set in advance the base **does not explain the peak conflict**, in the morning or in the afternoon. It
+lowers the error in every area, and only a tie on one criterion separates this from "explains in part". The published figures were checked in the KBR reports.
 
 | | KBR 2018 | KBR 2024 | Growth | Source |
 |---|---|---|---|---|
@@ -115,13 +116,16 @@ checked in the published KBR reports on 2026-12-28; the hypothesis is not tested
 - **The 2018 base is an estimate too**, from mobile phone data (567,532 by the PESEL register). Part of the growth may be a change of method, not of the city.
 - **Weights** use household size, sex and age, by transport zone (Report I, 3.2.3; Report II, 2.3). Car ownership, nationality and registration are not
   mentioned there, although the questionnaire asks for all three.
-- **Persons and households have different bases**: persons the estimate, households about the number of GUS (annex 2.2), 284.6 thousand with 2.3 persons
-  each (Report II, p. 13), so room for some 655 thousand people. The added residents bring trips, but no households or cars. This is probably how
-  0.8 cars per household become only 266 per 1,000 residents (p. 14).
+- **Persons and households have different bases.** Persons are expanded to the estimate. Annex 2.2 expands households to 280.4 thousand with about 222.5 thousand
+  cars, close to the 284.6 thousand of GUS with 2.3 persons each (Report II, p. 13), so room for some 655 thousand people.
+- **The survey contradicts itself about the added residents.** Its household table has no households or cars for them. Its published trips use the person weights, so
+  there they do travel and drive like the respondents.
+- **The synthetic population follows the person side**: it has clearly more households and cars than annex 2.2. Which side is right is not known.
+- **What the cut does:** too many cars remain on Ring 1 and Ring 2 in the morning even in the prediction made without the peak counts. Ring 1 at 7:00 stays at
+  the edge of the band with no background at all. Outside the rings 7:00 becomes usable, 6:00 is at the edge. The refitted background replaces part of the removed cars.
+- **What it cannot tell:** counts do not separate fewer residents from residents who drive less. Only an even cut was tested; where the added residents live is not known.
 - **Foreigners** are a far smaller share of the respondents (annex 2.2) than of the city in its
   [2022 estimate](https://www.wroclaw.pl/dla-mieszkanca/ilu-ukraincow-zyje-we-wroclawiu-raport), which dates from the first weeks of the war.
-- **Unknown:** whether the added residents drive like the respondents. If they drive less, there are too many car trips all day, not only at the
-  peaks, and the background between the peaks is then too small.
 
 ## Where numbers come from
 
@@ -141,7 +145,7 @@ older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade firs
 - **Plans and network are not final.** No date is known for final versions.
 - **Background cars** have no known purpose, cannot change mode and absorb every other error of the model. They are tied to the plans, the network and the
   constants, and must be fitted again after any change of these.
-- **The population base** may give too many car trips, see the [lead](#lead-the-population-behind-the-survey). It would affect the targets and the plans alike.
+- **The population base** is unresolved, although it is not the cause of the peaks alone, see the [lead](#lead-the-population-behind-the-survey). It affects the size of the background.
 - **Traffic from outside** in the plans covers only survey respondents from the surroundings; the rest is background cars. These visitors cannot change mode.
 - **Passengers (`ride`) put no car on the road**, so SUMO needs an explicit rule for them. The same holds for pt vehicles.
 - **Outputs exist on one computer.** Constants, targets and the 623 runs of 2026-12-22 are not backed up by this repository.
@@ -156,8 +160,9 @@ older than Berlin's 2026.0-PR3947, so newer Berlin code may need an upgrade firs
 
 Proposed order, not yet agreed by the team.
 
-1. **Ask the KBR authors about the population**: why persons and households have different bases, whether the weights considered car ownership, foreigners
-   or unregistered residents, how 2018 and 2024 compare, and whether trips can be expanded to the GUS population for comparison.
+1. **Ask about the population.** The author of the synthetic population: which totals of persons, households and cars it was fitted to, where the added residents were
+   placed, and whose trips and cars they got. The KBR authors: why persons and households have different bases, whether the weights considered car
+   ownership, foreigners or unregistered residents, and whether trips can be expanded to the GUS population for comparison.
 2. **Get ITS data for 2024 with detector occupancy** to settle the peaks. Occupancy tells a street with little traffic from a jammed one, which
    the counts alone cannot. Then choose between peak-low and peak-high, or replace both, and refit the background (correction taken from a run with
    the new background). Recalibrate the constants only after that.

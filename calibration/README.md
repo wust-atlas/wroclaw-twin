@@ -178,4 +178,6 @@ Opisy metody i wyników, bez liczb pochodzących z mikrodanych KBR:
 - [2026-12-22, niezawodność reguły](../docs/experiments/2026-12-22-asc-rule-reliability.md): zbieżność z nowych punktów
   startowych, przenoszenie stałych z 1% na 10%, zróżnicowanie preferencji;
 - [2026-12-28, natężenia aut](../docs/experiments/2026-12-28-car-volumes.md): skąd różnica względem pomiarów i ile z niej
-  da się usunąć.
+  da się usunąć;
+- [2026-12-29, baza ludności](../docs/experiments/2026-12-29-population-base.md): czy liczba mieszkańców wyjaśnia nadmiar aut
+  w szczycie (nie).
