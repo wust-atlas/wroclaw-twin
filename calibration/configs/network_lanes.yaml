@@ -1,77 +1,164 @@
-# Lanes per direction that OSM lacks. Applied by `wroclaw-calib network-fix` to the MATSim network and to the OSM file for SUMO.
-# Key: OSM way id and direction along the way (forward or backward). `lanes` = lanes in that direction, bus lanes included.
-# Only evidence from the map: tags of the same street before, after and beside the way. Counts are not evidence.
-# Checked against the OSM extract of 2026-10-23 and, for the tags, against OSM on 2026-12-29. `imagery: no` = nobody has compared the entry with an orthophoto yet.
-# An entry whose way has got a `lanes` tag in the meantime stops the command: remove the entry then.
+# Lanes per direction that OSM lacks or has wrong. Applied by `wroclaw-calib network-fix` to the MATSim network and to the OSM file for SUMO.
+# way, direction   OSM way id and direction along the way (forward or backward)
+# lanes            lanes in that direction, bus lanes included
+# osm_lanes        only where OSM has a number: that number. If OSM changes, the command stops: check the entry then
+# vehicle_lanes    optional, per lane from left to right: `no` = closed to cars (bus, tram or bicycle lane)
+# evidence         tags of the same street before, after and beside the way, or the orthophoto. Counts are not evidence
+# imagery          what was seen on the orthophoto
+#
+# OSM: extract of 2026-10-23. Orthophoto: national geodetic resource (PZGiK, GUGiK), WMS HighResolution on mapy.geoportal.gov.pl, viewed
+# 2026-12-29. The images do not carry a date. Inferred from the index of sheets and from the leaves: 5 cm sheets of 26-27 April 2024. Nobody
+# has confirmed that, so works finished after spring 2024 may be missing. Only observations are recorded, no image is stored.
 - way: 25012911
   direction: forward
   lanes: 2
   street: aleja Marcina Kromera
   evidence: one carriageway of a dual carriageway, no lanes tag; 2 lanes before it, 3 (left|through|through;right) and 2 after it
-  imagery: no
+  imagery: 2 lanes, and a third one on the right that opens for the exit
 - way: 1374961297
   direction: forward
   lanes: 2
   street: aleja Marcina Kromera
   evidence: continues 25012911, no lanes tag, same evidence
-  imagery: no
+  imagery: 2 lanes, on a ramp partly in shadow
 - way: 184655371
   direction: forward
   lanes: 2
   street: aleja Marcina Kromera
   evidence: same carriageway, no lanes tag; the way before it has 2 lanes (through|through;right), opposite carriageway 2
-  imagery: no
+  imagery: 2 lanes through the junction
 - way: 29469370
   direction: forward
   lanes: 2
   street: aleja Marcina Kromera
   evidence: same carriageway, no lanes tag; 2 lanes after it (1284838804), opposite carriageway 2. The MATSim network had 3 here for an unknown reason, a new netconvert build has 1
-  imagery: no
+  imagery: 2 lanes; the strip on the right is a bus stop bay
 - way: 686399073
   direction: forward
   lanes: 2
   street: aleja Marcina Kromera
   evidence: continues 29469370, same evidence
-  imagery: no
+  imagery: 2 lanes; the strip on the right is a bus stop bay
 - way: 1284838796
   direction: forward
   lanes: 2
   street: Bolesława Krzywoustego
   evidence: one carriageway of a dual carriageway, no lanes tag; at least 2 lanes before it, opposite carriageway 2
-  imagery: no
+  imagery: 2 lanes
 - way: 1284838795
   direction: forward
   lanes: 2
   street: Bolesława Krzywoustego
   evidence: continues 1284838796, same evidence
-  imagery: no
+  imagery: 2 lanes; the strip on the right is a bus stop bay
 - way: 995564167
   direction: forward
   lanes: 2
   street: Bolesława Krzywoustego
   evidence: continues 1284838795, same evidence
-  imagery: no
+  imagery: 2 lanes, mostly in shadow, cars side by side
 - way: 1284838792
   direction: forward
   lanes: 2
   street: Bolesława Krzywoustego
   evidence: same carriageway after the junction, no lanes tag; opposite carriageway 2, 3 to 4 lanes further on
-  imagery: no
+  imagery: 2 lanes, mostly in shadow
 - way: 28354644
   direction: forward
   lanes: 2
   street: Bolesława Krzywoustego
   evidence: continues 1284838792; 3 lanes (left|through|through;right) after it, opposite carriageway 2
-  imagery: no
+  imagery: 2 lanes
 - way: 1482690548
   direction: forward
   lanes: 2
   street: Bolesława Krzywoustego
   evidence: continues 28354644, same evidence
-  imagery: no
+  imagery: 2 lanes straight on; a third one opens on the left within this short way
 - way: 282458530
   direction: forward
   lanes: 2
   street: Popowicka
   evidence: one carriageway, no lanes tag; 2 lanes before and after it, opposite carriageway 2
-  imagery: no
+  imagery: under a railway bridge; 2 lanes on both sides of it
+- way: 30999141
+  direction: forward
+  lanes: 3
+  osm_lanes: 2
+  vehicle_lanes: yes|yes|no
+  street: no name in OSM (51.1086, 17.0502)
+  evidence: orthophoto. OSM has lanes=2 and lanes:bus=1, and here lanes does not count the bus lane
+  imagery: 2 lanes for cars and a marked BUS lane on the right
+- way: 358562210
+  direction: forward
+  lanes: 2
+  osm_lanes: 2
+  vehicle_lanes: yes|no
+  street: Obornicka
+  evidence: orthophoto. OSM has only lanes:bus=1; the bus lane is one of the two
+  imagery: left lane for cars; right lane BUS straight on, all vehicles may turn right from it, which this file cannot express
+- way: 23156556
+  direction: forward
+  lanes: 3
+  osm_lanes: 3
+  vehicle_lanes: yes|yes|no
+  street: Obornicka
+  evidence: orthophoto. OSM has only lanes:bus=1; the bus lane is one of the three
+  imagery: 2 lanes for cars, BUS lane on the right
+- way: 58756753
+  direction: forward
+  lanes: 3
+  osm_lanes: 3
+  vehicle_lanes: yes|no|yes
+  street: aleja Tadeusza Boya-Żeleńskiego
+  evidence: orthophoto. OSM has only lanes:bus=1; netconvert would close the right lane, which is the wrong one
+  imagery: left and through, BUS lane in the middle, right turn
+- way: 184655382
+  direction: backward
+  lanes: 2
+  osm_lanes: 2
+  vehicle_lanes: yes|no
+  street: Toruńska
+  evidence: orthophoto. OSM has only lanes:bus:backward=1; the bus lane is one of the two
+  imagery: 1 lane for cars, BUS lane on the right
+- way: 190991451
+  direction: forward
+  lanes: 3
+  osm_lanes: 3
+  vehicle_lanes: no|yes|yes
+  street: Jedności Narodowej
+  evidence: orthophoto and turn:lanes:forward=|through|through. OSM has only lanes:bus:forward=1; netconvert would close the right lane
+  imagery: tram and bus track on the left, 2 lanes for cars
+- way: 25522247
+  direction: forward
+  lanes: 3
+  osm_lanes: 3
+  vehicle_lanes: no|yes|yes
+  street: Trzebnicka
+  evidence: orthophoto. OSM has vehicle:lanes:forward=no|yes|no, which closes the right-turn lane
+  imagery: tram track, one lane straight on, one lane with right-turn arrows and no BUS or bicycle mark
+- way: 286864436
+  direction: forward
+  lanes: 4
+  osm_lanes: 4
+  vehicle_lanes: yes|yes|yes|no
+  street: Podwale
+  evidence: OSM has motor_vehicle:lanes=yes|yes|yes|no and bicycle:lanes with the fourth lane for bicycles; netconvert does not read motor_vehicle:lanes
+  imagery: lanes for cars and a bicycle lane on the right
+
+# Checked on the same orthophoto, nothing to change (OSM way ids):
+#   lanes agree with OSM: 1392649728, 235202576, 337857190, 25012914, 644342987, 186973313, 702057721, 1106515157, 307537001, 161737011,
+#     189638598, 288539827, 312733037, 22913434, 1125455339, 25010726, 291485052, 141322189, 1082130776, 188148321
+#   22664286 (Klecińska): 2 lanes; the strip on the right is a bus stop bay
+#   1179789393 (Krakowska): two one-lane ramps merge within 24 m into one lane beside the bus track; 1 lane as in OSM
+#   bus lanes per lane agree with OSM: 78348257, 17927211, 1368626381, 1368626380, 325023889, 186595771, 1050524213, 302026863, 26520259,
+#     114549376, 185768109, 96940095, 302103630, 853855729, 114017939, 22735158, 44498473, 1230070506, 308172418, 17909448, 313501889,
+#     701330253, 553134953, 634946207, 634946200, 16584777, 1003993199, 16237811, 327630430
+#   roads: priority at al. Kaczorowskiego (644342987, yield at the roundabout) and signals at ul. Lotnicza (186973313, 188148321) are as tagged
+# The orthophoto does not settle:
+#   429358084, 241820391 (Pułaskiego, viaduct): beside the 1+1 lanes of OSM there is a tram track lane in each direction, with a dashed line and
+#     no BUS mark. Whether cars may use it is on the signs. Kept as in OSM
+#   188689770 (Dworcowa), 25012915 (al. Boya-Żeleńskiego), 31258960 (Obornicka): lanes:bus=1 without a visible mark. MATSim keeps all lanes for
+#     cars, netconvert closes the right one. Little traffic
+#   1305447065 (Pomorska), 29279770 (Reymonta): rebuilt when the image was taken. 1357871076 (Krupnicza): in shadow. Kept as in OSM
+#   1125455339 (mosty Chrobrego): the layout may have changed after the image

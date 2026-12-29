@@ -1,16 +1,18 @@
 """Capacities and lane counts of the base network: `wroclaw-calib network-fix`.
 
 The network has 900 veh/h per lane up to 50 km/h and 1800 above, so capacity follows the speed limit and not the junctions. Here
-(3 only with `--capacity-rule`: experimental, see docs/experiments/2026-12-29-network-capacity.md)
+(4 only with `--capacity-rule`: experimental, see docs/experiments/2026-12-29-network-capacity.md)
 
-1. lanes that OSM lacks come from a patch file (configs/network_lanes.yaml), by OSM way and direction;
-2. lanes for buses only are not car lanes;
-3. a lane carries `free` where nothing interrupts the traffic at the end of the link, and `interrupted` where it ends at a signal, a yield
+1. lanes that OSM lacks or has wrong come from a patch file (configs/network_lanes.yaml), by OSM way and direction;
+2. lanes for buses only are not car lanes, where OSM or the patch says which lane it is. A bare `lanes:bus=1` closes nothing;
+3. tertiary streets without a speed limit get the urban one, unless their tags say otherwise. netconvert gives them 80 km/h;
+4. a lane carries `free` where nothing interrupts the traffic at the end of the link, and `interrupted` where it ends at a signal, a yield
    sign, a roundabout or a crossing with a road of a higher or the same class. Lower classes always get `interrupted`.
 
 A link is traced over the OSM ways between its end nodes, because one link often covers several ways and its id names only one.
-The patch can also be written as `lanes` tags into the OSM file, which is what SUMO needs: it has the junctions, and
-`netconvert --osm.lane-access` closes the bus lanes. Without that option cars get them. Road counts are not used anywhere here. Speeds do not change.
+The patch and the limits can also be written as tags into the OSM file, which is what SUMO needs: it has the junctions, and
+`netconvert --osm.lane-access` closes the bus lanes. Without that option cars get them. Road counts are not used anywhere here.
+Measured speeds (`wroclaw-calib network`) come after this command: they are derived from the limits.
 """
 
 from __future__ import annotations
@@ -38,7 +40,11 @@ NOT_ROADS = {"footway", "cycleway", "path", "steps", "platform", "bridleway", "c
 STOP_M = 30.0  # a stop or yield sign this close to the end of the link belongs to its junction
 TURN_DEG = 45.0  # links that meet at a smaller angle merge, they do not cross
 OPPOSITE_DEG = 150.0
+CONVERTER_MS = 22.22  # what netconvert gives a tertiary street without a limit
+IMPLIED_KMH = {"rural": 90, "zone30": 30, "zone:30": 30, "living_street": 20}
+URBAN_KMH = 50
 _ATTR = re.compile(r'(\w+)="([^"]*)"')
+_TAG = re.compile(r'<tag k="([^"]*)"')
 
 
 # ---------------------------------------------------------------- OSM
@@ -110,9 +116,16 @@ def one_way(tags: dict) -> bool:
     return (ring or tags.get("highway") in ("motorway", "motorway_link")) and tags.get("oneway") != "no"  # fmt: skip
 
 
+def _side(tags: dict, direction: str) -> str:
+    return "" if one_way(tags) and f"lanes:{direction}" not in tags else f":{direction}"
+
+
 def bus_lanes(tags: dict, direction: str, lanes: int) -> int:
-    """Lanes of one direction that cars may not use. 0 where the tags do not describe exactly `lanes` lanes."""
-    side = "" if one_way(tags) and f"lanes:{direction}" not in tags else f":{direction}"
+    """Lanes of one direction that cars may not use. 0 where the tags do not describe each of exactly `lanes` lanes.
+
+    A bare count (`lanes:bus=1`) closes nothing: mappers use it both with and without the bus lane in `lanes`.
+    """
+    side = _side(tags, direction)
     for key, closed in (
         ("bus:lanes", ("designated", "only")),
         ("psv:lanes", ("designated", "only")),
@@ -123,67 +136,156 @@ def bus_lanes(tags: dict, direction: str, lanes: int) -> int:
         if v:
             v = v.split("|")
             return sum(x in closed for x in v) if len(v) == lanes else 0
-    v = tags.get("lanes:bus" + side) or tags.get("lanes:psv" + side) or ""
-    return int(v) if v.isdigit() else 0
+    return 0
+
+
+def direction_lanes(tags: dict, direction: str) -> int | None:
+    """Lanes of one direction as OSM has them, None where the tags do not say."""
+    n = {k: int(tags[k]) for k in ("lanes", "lanes:forward", "lanes:backward") if tags.get(k, "").isdigit()}  # fmt: skip
+    if f"lanes:{direction}" in n:
+        return n[f"lanes:{direction}"]
+    if "lanes" not in n:
+        return None
+    if one_way(tags):
+        return n["lanes"]
+    other = n.get("lanes:backward" if direction == "forward" else "lanes:forward")
+    if other is not None:
+        return n["lanes"] - other
+    return n["lanes"] // 2 if n["lanes"] % 2 == 0 else None
+
+
+def missing_limit(tags: dict) -> int | None:
+    """The limit (km/h) of a tertiary street whose tags have no number; None for every other way."""
+    if tags.get("highway", "").removesuffix("_link") != "tertiary":
+        return None
+    if any(k in tags for k in ("maxspeed", "maxspeed:forward", "maxspeed:backward")):
+        return None
+    for key in ("maxspeed:type", "source:maxspeed", "zone:maxspeed", "zone:traffic"):
+        kind = tags.get(key, "").split(":", 1)[-1]
+        if kind in IMPLIED_KMH:
+            return IMPLIED_KMH[kind]
+    return URBAN_KMH
 
 
 # ---------------------------------------------------------------- patch
 
 
-def read_patch(path: Path) -> dict[tuple[str, str], int]:
+@dataclass(frozen=True)
+class Entry:
+    lanes: int  # in this direction, bus lanes included
+    vehicle_lanes: str = ""  # per lane from left to right, "no" = closed to cars
+    osm_lanes: int | None = None  # what OSM has and the entry replaces
+
+    @property
+    def car_lanes(self) -> int | None:
+        """None where the entry leaves it to the tags."""
+        v = self.vehicle_lanes
+        return self.lanes - v.split("|").count("no") if v else None
+
+
+def read_patch(path: Path) -> dict[tuple[str, str], Entry]:
     out = {}
     for e in yaml.safe_load(Path(path).read_text(encoding="utf-8")) or []:
         key = str(e["way"]), e["direction"]
-        if key[1] not in DIRECTIONS or not isinstance(e["lanes"], int) or not 1 <= e["lanes"] <= 6:  # fmt: skip
+        n, access = e["lanes"], e.get("vehicle_lanes", "")
+        per_lane = access.split("|") if access else []
+        if (
+            key[1] not in DIRECTIONS
+            or not isinstance(n, int)
+            or not 1 <= n <= 6
+            or per_lane
+            and (
+                len(per_lane) != n
+                or set(per_lane) - {"yes", "no"}
+                or "yes" not in per_lane
+            )  # fmt: skip
+        ):
             raise ValueError(f"{path}: bad entry for way {key[0]}")
         if not e.get("evidence"):
             raise ValueError(f"{path}: way {key[0]} has no evidence")
         if key in out:
             raise ValueError(f"{path}: way {key[0]} {key[1]} stands twice")
-        out[key] = e["lanes"]
+        out[key] = Entry(n, access, e.get("osm_lanes"))
     return out
 
 
 def check_patch(patch: dict, ways: dict) -> None:
-    """The patch fills gaps only: an unknown way or one that has got a tag stops the command."""
-    for way, direction in patch:
+    """Stops where OSM is no longer what the entry was written for: an unknown way, a new tag or another number of lanes."""
+    for (way, direction), entry in patch.items():
         if way not in ways:
             raise ValueError(f"patch: way {way} is not in the OSM file")
         tags = ways[way][0]
-        if "lanes" in tags or f"lanes:{direction}" in tags:
-            raise ValueError(f"patch: way {way} has a lanes tag now, remove the entry")
         if direction == "backward" and one_way(tags):
             raise ValueError(f"patch: way {way} is one-way")
+        now = direction_lanes(tags, direction)
+        if entry.osm_lanes is None and ("lanes" in tags or f"lanes:{direction}" in tags):  # fmt: skip
+            raise ValueError(f"patch: way {way} has a lanes tag now, remove the entry")
+        if entry.osm_lanes is not None and entry.osm_lanes != now:
+            raise ValueError(f"patch: way {way} should have {entry.osm_lanes} lanes, OSM has {now or 'none'}: check the entry")  # fmt: skip
 
 
-def patch_tags(tags: dict, lanes: dict[str, int]) -> dict[str, str]:
-    """The tags to add to a way. `lanes`: direction -> lanes."""
+def patch_tags(tags: dict, entries: dict[str, Entry]) -> dict[str, str]:
+    """The tags of a way after the patch. `entries`: direction -> entry."""
+    out = {}
     if one_way(tags):
-        return {"lanes": str(lanes["forward"])}
-    if set(lanes) != set(DIRECTIONS):
-        raise ValueError("a two-way street needs entries for both directions")
-    out = {f"lanes:{d}": str(n) for d, n in lanes.items()}
-    return {"lanes": str(sum(lanes.values())), **out}
+        out["lanes"] = str(entries["forward"].lanes)
+    else:
+        n = {d: entries[d].lanes if d in entries else direction_lanes(tags, d) for d in DIRECTIONS}  # fmt: skip
+        if None in n.values():
+            raise ValueError("a two-way street needs entries for both directions")
+        out["lanes"] = str(sum(n.values()))
+        out |= {f"lanes:{d}": str(entries[d].lanes) for d in DIRECTIONS if d in entries}
+    for d, e in entries.items():
+        if e.vehicle_lanes:
+            side = "" if one_way(tags) else f":{d}"
+            out[f"vehicle:lanes{side}"] = e.vehicle_lanes
+            out[f"bus:lanes{side}"] = e.vehicle_lanes.replace("no", "designated")
+    return out
 
 
-def write_osm(src: Path, out: Path, patch: dict, ways: dict) -> int:
-    """Copy of an .osm file with the patch as tags; every other line stays as it is. Returns the number of ways changed."""
+def osm_changes(patch: dict, ways: dict) -> dict[str, tuple[dict, set]]:
+    """Way -> (tags to set, tags to drop): the patch, and the limits of `missing_limit`."""
     by_way = defaultdict(dict)
-    for (way, direction), n in patch.items():
-        by_way[way][direction] = n
-    add = {w: patch_tags(ways[w][0], d) for w, d in by_way.items()}
+    for (way, direction), entry in patch.items():
+        by_way[way][direction] = entry
+    out = {}
+    for way, entries in by_way.items():
+        tags = ways[way][0]
+        drop = set()
+        for d, e in entries.items():
+            if (
+                e.vehicle_lanes
+            ):  # the older tags say something else about the same lanes
+                ends = ("", f":{d}", f":{d}:conditional")
+                drop |= {k + x for k in ("lanes:bus", "lanes:psv", "bus:lanes", "psv:lanes", "vehicle:lanes", "motor_vehicle:lanes", "access:lanes") for x in ends}  # fmt: skip
+            if one_way(tags):
+                drop |= {"lanes:forward", "lanes:backward"}
+        out[way] = patch_tags(tags, entries), drop
+    for way, (tags, _) in ways.items():
+        limit = missing_limit(tags)
+        if limit:
+            new, drop = out.get(way, ({}, set()))
+            out[way] = {**new, "maxspeed": str(limit)}, drop
+    return out
+
+
+def write_osm(src: Path, out: Path, changes: dict) -> int:
+    """Copy of an .osm file with other tags on some ways; every other line stays as it is. Returns the number of ways changed."""
     current, done = None, 0
     with open(src, encoding="utf-8") as f, open(out, "w", encoding="utf-8") as g:
         for line in f:
             if "<way " in line:
-                current = add.get(dict(_ATTR.findall(line)).get("id"))
+                current = changes.get(dict(_ATTR.findall(line)).get("id"))
             elif "</way>" in line and current:
-                for k, v in current.items():
+                for k, v in current[0].items():
                     g.write(f'    <tag k="{k}" v="{v}"/>\n')
                 current, done = None, done + 1
+            elif current and (m := _TAG.search(line)):
+                if m[1] in current[0] or m[1] in current[1]:
+                    continue
             g.write(line)
-    if done != len(add):
-        raise ValueError(f"{src}: {len(add) - done} ways of the patch were not found")
+    if done != len(changes):
+        raise ValueError(f"{src}: {len(changes) - done} ways to change were not found")
     return done
 
 
@@ -200,7 +302,7 @@ def read_links(path: Path) -> tuple[pd.DataFrame, dict[str, tuple[float, float]]
             elif "<link " in line:
                 links.append(dict(_ATTR.findall(line)))
     d = pd.DataFrame(links).rename(columns={"from": "a", "to": "b"})
-    d = d.astype({"length": float, "capacity": float, "permlanes": float})
+    d = d.astype({"length": float, "freespeed": float, "capacity": float, "permlanes": float})  # fmt: skip
     ids = [parse_link_id(i) for i in d.id]
     d["way"], d["direction"] = [i[0] for i in ids], [i[1] for i in ids]
     d["heading"] = [
@@ -303,7 +405,7 @@ def interruptions(links: pd.DataFrame, traces: dict, osm: Osm) -> pd.Series:
 
 
 def fixed_links(links: pd.DataFrame, osm: Osm, patch: dict, free: float, interrupted: float, capacities=True) -> pd.DataFrame:  # fmt: skip
-    """Per link: new lanes and capacity, and what changed them. Links that cannot be traced keep their lanes."""
+    """Per link: new lanes, speed and capacity, and what changed them. Links that cannot be traced keep their lanes."""
     d = links.copy()
     traces = {r.Index: trace(r, osm) for r in d.itertuples()}
     main, direction = [], []
@@ -316,32 +418,45 @@ def fixed_links(links: pd.DataFrame, osm: Osm, patch: dict, free: float, interru
         direction.append(di)
     d["main_way"], d["main_direction"] = main, direction
     d["class"] = [osm.ways.get(w, ({}, []))[0].get("highway", "") for w in main]
-    lanes, reason = [], []
+    lanes, reason, limits = [], [], []
     for r in d.itertuples():
         n, why = int(r.permlanes), ""
-        new = patch.get((r.main_way, r.main_direction))
-        if new is not None and new != n:
-            n, why = new, "patch"
         tags = osm.ways.get(r.main_way, ({}, []))[0]
-        bus = bus_lanes(tags, r.main_direction, n)
-        if 0 < bus < n:
-            n, why = n - bus, "bus lane"
-        lanes.append(n)
+        entry = patch.get((r.main_way, r.main_direction))
+        if entry and entry.car_lanes is not None:
+            new = entry.car_lanes
+        else:
+            total = entry.lanes if entry else n
+            bus = bus_lanes(tags, r.main_direction, total)
+            new = total - bus if bus < total else total
+        if new != n:
+            why = "patch" if entry else "bus lane"
+        lanes.append(new)
         reason.append(why)
+        limits.append(missing_limit(tags) if r.freespeed == CONVERTER_MS else None)
     d["new_lanes"], d["lane_reason"] = lanes, reason
+    limits = pd.Series(limits, index=d.index, dtype=float)
+    d["new_speed"] = (limits / 3.6).round(2).fillna(d.freespeed)
     d["interrupted"] = interruptions(d, traces, osm)
     if capacities:
         major = d["class"].str.removesuffix("_link").isin(MAJOR)
         per_lane = pd.Series(interrupted, index=d.index, dtype=float)
         per_lane[major & (d.interrupted == "")] = free
     else:
-        per_lane = d.capacity / d.permlanes
+        # the rule of the network: capacity follows the limit
+        per_lane = (d.capacity / d.permlanes).where(limits.isna(), 1800.0)
+        per_lane[limits <= URBAN_KMH] = 900.0
     d["new_capacity"] = per_lane * d.new_lanes
     return d
 
 
+def _differs(d):
+    """For one link or for the whole table."""
+    return (d.new_capacity != d.capacity) | (d.new_lanes != d.permlanes) | (d.new_speed != d.freespeed)  # fmt: skip
+
+
 def write_network(src: Path, out: Path, fixed: pd.DataFrame) -> int:
-    """Copy of the network with new capacity and lanes; nothing else changes. Returns the number of links changed."""
+    """Copy of the network with new capacity, lanes and speed; nothing else changes. Returns the number of links changed."""
     changed = 0
     with (
         gzip.open(src, "rt", encoding="utf-8") as f,
@@ -350,9 +465,11 @@ def write_network(src: Path, out: Path, fixed: pd.DataFrame) -> int:
         for line in f:
             if "<link " in line:
                 r = fixed.loc[dict(_ATTR.findall(line))["id"]]
-                if (r.new_capacity, r.new_lanes) != (r.capacity, r.permlanes):
+                if _differs(r):
                     line = re.sub(r'\bcapacity="[^"]*"', f'capacity="{r.new_capacity:g}"', line)  # fmt: skip
                     line = re.sub(r'\bpermlanes="[^"]*"', f'permlanes="{r.new_lanes:g}"', line)  # fmt: skip
+                    if r.new_speed != r.freespeed:
+                        line = re.sub(r'\bfreespeed="[^"]*"', f'freespeed="{r.new_speed:g}"', line)  # fmt: skip
                     changed += 1
             g.write(line)
     return changed
@@ -371,14 +488,15 @@ def build(s, osm_path: Path, src: Path, out: Path, osm_out: Path | None = None, 
     fixed = fixed_links(links, osm, patch, c["free"], c["interrupted"], capacities)
     out.parent.mkdir(parents=True, exist_ok=True)
     changed = write_network(src, out, fixed)
-    table = fixed[(fixed.new_capacity != fixed.capacity) | (fixed.new_lanes != fixed.permlanes)]  # fmt: skip
-    cols = ["main_way", "main_direction", "class", "permlanes", "new_lanes", "lane_reason", "capacity", "new_capacity", "interrupted"]  # fmt: skip
+    table = fixed[_differs(fixed)]
+    cols = ["main_way", "main_direction", "class", "permlanes", "new_lanes", "lane_reason", "capacity", "new_capacity", "freespeed", "new_speed", "interrupted"]  # fmt: skip
     table[cols].to_csv(out.parent / "network_fix.csv")
     hit = set(zip(fixed.main_way, fixed.main_direction))
     info = {
         "links_changed": changed,
         "lanes_from_patch": int((fixed.lane_reason == "patch").sum()),
         "bus_lanes_taken_out": int((fixed.lane_reason == "bus lane").sum()),
+        "limits_filled_in": int((fixed.new_speed != fixed.freespeed).sum()),
         "capacity_up": int((fixed.new_capacity > fixed.capacity).sum()),
         "capacity_down": int((fixed.new_capacity < fixed.capacity).sum()),
         "patch_ways_inside_a_longer_link": sorted(
@@ -387,6 +505,6 @@ def build(s, osm_path: Path, src: Path, out: Path, osm_out: Path | None = None, 
         "capacity_rule": capacities,
     }
     if osm_out:
-        info["osm_ways_changed"] = write_osm(osm_path, Path(osm_out), patch, osm.ways)
+        info["osm_ways_changed"] = write_osm(osm_path, Path(osm_out), osm_changes(patch, osm.ways))  # fmt: skip
     (out.parent / "network_fix.json").write_text(json.dumps(info, indent=2))
     return info
