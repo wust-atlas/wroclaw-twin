@@ -8,8 +8,8 @@ The network has 900 veh/h per lane up to 50 km/h and 1800 above, so capacity fol
    sign, a roundabout or a crossing with a road of a higher or the same class. Lower classes always get `interrupted`.
 
 A link is traced over the OSM ways between its end nodes, because one link often covers several ways and its id names only one.
-The patch can also be written as `lanes` tags into the OSM file, which is what SUMO needs: `netconvert` reads bus lanes itself and SUMO
-has the junctions. Road counts are not used anywhere here. Speeds do not change.
+The patch can also be written as `lanes` tags into the OSM file, which is what SUMO needs: it has the junctions, and
+`netconvert --osm.lane-access` closes the bus lanes. Without that option cars get them. Road counts are not used anywhere here. Speeds do not change.
 """
 
 from __future__ import annotations

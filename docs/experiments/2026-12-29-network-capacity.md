@@ -26,7 +26,8 @@ Every link was traced over the OSM ways between its end nodes (extract of 2026-1
 
 1. **Patch file** `calibration/configs/network_lanes.yaml`: lanes per OSM way and direction, each with evidence from the map. It is
    applied to the MATSim network and, as `lanes` tags, to the OSM file from which SUMO is built.
-2. **Rule for bus lanes:** lanes tagged for buses only are not car lanes. MATSim only, `netconvert` reads these tags itself.
+2. **Rule for bus lanes:** lanes tagged for buses only are not car lanes. MATSim only; for SUMO the option `--osm.lane-access`
+   of `netconvert` closes them, and without it cars use them.
 3. **Rule for capacity per lane** (MATSim only; SUMO has signals and right of way). The two existing values stay, the criterion changes from the speed limit to the junction:
    - 1800 on motorways, primary, secondary and tertiary roads and their links, where nothing interrupts the traffic at the end of the link.
      About the saturation flow of a lane (the base value of the HCM is 1900) and the capacity of one direction of a two-lane road (1700).

@@ -1,7 +1,7 @@
 # Lanes per direction that OSM lacks. Applied by `wroclaw-calib network-fix` to the MATSim network and to the OSM file for SUMO.
 # Key: OSM way id and direction along the way (forward or backward). `lanes` = lanes in that direction, bus lanes included.
 # Only evidence from the map: tags of the same street before, after and beside the way. Counts are not evidence.
-# Checked against the OSM extract of 2026-10-23. `imagery: no` = nobody has compared the entry with an orthophoto yet.
+# Checked against the OSM extract of 2026-10-23 and, for the tags, against OSM on 2026-12-29. `imagery: no` = nobody has compared the entry with an orthophoto yet.
 # An entry whose way has got a `lanes` tag in the meantime stops the command: remove the entry then.
 - way: 25012911
   direction: forward
@@ -20,6 +20,18 @@
   lanes: 2
   street: aleja Marcina Kromera
   evidence: same carriageway, no lanes tag; the way before it has 2 lanes (through|through;right), opposite carriageway 2
+  imagery: no
+- way: 29469370
+  direction: forward
+  lanes: 2
+  street: aleja Marcina Kromera
+  evidence: same carriageway, no lanes tag; 2 lanes after it (1284838804), opposite carriageway 2. The MATSim network had 3 here for an unknown reason, a new netconvert build has 1
+  imagery: no
+- way: 686399073
+  direction: forward
+  lanes: 2
+  street: aleja Marcina Kromera
+  evidence: continues 29469370, same evidence
   imagery: no
 - way: 1284838796
   direction: forward
