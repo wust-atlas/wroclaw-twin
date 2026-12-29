@@ -95,7 +95,9 @@ Entries superseded on 2026-11-12 were condensed. D1-D13 were written on a branch
 - **Question:** which type map and options for the model network (urban speed defaults, bicycle import, removal of pedestrian edges).
 - **New evidence (report 09):** a tertiary way with only `maxspeed:type=PL:urban` gets 22.22 m/s (80 km/h) in the default import; ways with a numeric `maxspeed` get that value.
 - **Consequence:** a numeric `maxspeed` still changes the import result for the SUMO network. The cleaning check built on it (counting defects per zone) is SUPERSEDED by D13.
-- **Next:** compare the default and the urban (50 km/h) type maps on the SUMO network (count of ways without numeric `maxspeed` by class, for RING 2).
+- **New evidence (2026-12-29):** `network-fix --osm-out` writes `maxspeed` on tertiary ways without one (50, or what the tags imply). Primary and secondary ways without it still get 100 km/h; adding the urban type map
+  sets 50 on 151 edges and keeps all edge ids. Proposed recipe: [`sumo-network-handover.md`](sumo-network-handover.md).
+- **Next:** the owner of the SUMO network accepts or changes the recipe.
 
 ## D11: Sources for imagery
 
@@ -103,6 +105,8 @@ Entries superseded on 2026-11-12 were condensed. D1-D13 were written on a branch
 - **Status:** PROVISIONAL (to be confirmed with the supervisor); scope changed by D13
 - **Decision:** imagery is used only to check the state on the ground; no data is copied from Google products. Imagery from polska.geoportal2.pl (GEOBID) may be used for viewing. Its terms present the content as informational, compiled from several providers, and say nothing about reuse. Nothing derived from imagery is published or contributed to OpenStreetMap until the provider and licence of every layer used are known.
 - **Scope (D13):** the rule now applies to the planned pipeline that detects traffic signals and speed-reducing features from imagery and city data, not to manual edits of OSM.
+- **Addition (2026-12-29):** the project owner had lane counts checked on the orthophoto of the national geoportal (WMS `HighResolution`, `mapy.geoportal.gov.pl`; provider GUGiK, PZGiK resource; the service states no restrictions
+  on public access and refers to the terms of the portal). What was seen is recorded as text in `calibration/configs/network_lanes.yaml`. No image is stored and nothing goes to OpenStreetMap. The terms have not been reviewed with the supervisor.
 - **Next:** check which layers of Geoportal2 would be used and who provides them; check the licence of the providers (for example the national geodetic authority and the city); decide with the supervisor.
 
 ## D12: MATSim area and SUMO boundary
