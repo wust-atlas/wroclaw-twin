@@ -53,7 +53,8 @@ Test on 2026-12-29: a throwaway build from the frozen extract of 2026-10-23, SUM
 - **Area totals only.** Single streets do not agree with their counts.
 - **10 to 13 only.** The peaks are open, and the demand as a whole is judged *not ready*.
 - **Background cars are an experimental fit** without known purpose. The polygon is **provisional** ([D14](decisions.md#d14-provisional-ring-2-boundary)).
-- Passage times inside a trip are rebuilt, so a car can be in the neighbouring hour. MATSim knows no turn bans: routes contain U-turns and may use turns that SUMO does not have.
+- **Take `depart_s` as demand, not `exit_s` and `leave_s` as travel times.** They contain the queues of the MATSim run, some of them long, and the way through a trip is rebuilt from
+  its total time, so a car can be in the neighbouring hour. A later part of a trip starts late if the car queued before it. MATSim knows no turn bans: routes contain U-turns and may use turns that SUMO does not have.
 - **Not included, open:** passengers (`ride`, no car of their own in MATSim), public transport, bicycles, pedestrians, freight.
 
 ## Synthetic example
